@@ -1,0 +1,11 @@
+node_modules
+**/.next
+.data
+.env
+.git
+*.tsbuildinfo
+test-results
+
+apps/site/.git
+apps/site/dist
+apps/web/public/comercial

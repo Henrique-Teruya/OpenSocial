@@ -1,0 +1,25 @@
+# Use together with compose.yaml on the public server.
+x-hosted: &hosted
+  PUBLIC_URL: https://${STUDIO_HOST:?informe o dominio do estudio}
+  BILLING_MODE: ${BILLING_MODE:-preview}
+  ENABLE_SIMULATED: "false"
+services:
+  api:
+    environment: *hosted
+  worker:
+    environment: *hosted
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: ["caddy", "reverse-proxy", "--from", "https://${STUDIO_HOST:?informe o dominio do estudio}", "--to", "web:3000"]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/data
+      - gateway-config:/config
+    depends_on:
+      - web
+volumes:
+  certificates:
+  gateway-config:

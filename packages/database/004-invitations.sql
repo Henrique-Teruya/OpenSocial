@@ -1,0 +1,1 @@
+CREATE TABLE member_invitations(id text PRIMARY KEY,workspace_id text NOT NULL REFERENCES workspaces,recipient_id text NOT NULL,role text NOT NULL CHECK(role IN ('editor','viewer')),digest text UNIQUE NOT NULL,expires_at timestamptz NOT NULL,UNIQUE(workspace_id,recipient_id));
