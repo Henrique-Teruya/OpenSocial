@@ -88,6 +88,10 @@ const legal = {
       'O OpenSocial usa os serviços de API do YouTube. Com a sua autorização, recebe identificador e nome do canal, permissões, credenciais de acesso, dados dos vídeos gerenciados e métricas autorizadas. Usamos esses dados para identificar o destino, enviar conteúdo solicitado e mostrar resultados a membros autorizados. Os tokens ficam criptografados. Os dados de cada estúdio são separados pelo controle de acesso. Consulte a <a href="https://policies.google.com/privacy">Política de Privacidade do Google</a>.',
     ],
     [
+      'TikTok',
+      'Ao conectar o TikTok, você permite que o OpenSocial receba o identificador do perfil, nome, avatar, permissões e credenciais de acesso. Se você autorizar publicação, consultamos as opções da sua conta e enviamos ao TikTok o vídeo e os dados da publicação que você confirmou. Consultamos o processamento e o resultado para exibir o estado no estúdio. As credenciais ficam criptografadas e são removidas do estúdio quando você desconecta a conta. Você também pode revogar a permissão nas configurações do TikTok.',
+    ],
+    [
       'IA, cobrança e prestadores',
       'Os materiais e as instruções necessários à edição são processados pela ponte e pelo provedor de IA que você selecionar. As redes recebem o conteúdo que você decide publicar. A Stripe processa o pagamento e os dados de cartão em seu próprio checkout. O OpenSocial usa identificadores de cliente e assinatura, situação da cobrança e vigência para liberar o estúdio. Prestadores de hospedagem processam os dados necessários ao funcionamento do serviço.',
     ],
@@ -138,6 +142,7 @@ const legal = {
 await mkdir(resolve(out, 'assets'), { recursive: true })
 await cp(resolve(here, 'assets'), resolve(out, 'assets'), { recursive: true })
 await cp(resolve(here, 'site.css'), resolve(out, 'assets/site.css'))
+if (hosted) await cp(resolve(here, 'verification'), out, { recursive: true })
 function layout(title, desc, body) {
   return (
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#17243a"><title>' +
