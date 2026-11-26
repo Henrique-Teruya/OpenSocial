@@ -268,42 +268,6 @@ export function Chat({
         void addFiles(Array.from(e.dataTransfer.files))
       }}
     >
-      <div className="studio-bar">
-        <div className="studio-name">
-          <ScanLine size={18} /> Estúdio de edição
-        </div>
-        <div className="agent-control">
-          <i data-online={online ? 'yes' : 'no'} />
-          {choices.length ? (
-            <select
-              aria-label="Modelo de IA"
-              value={choice?.key}
-              onChange={(e) => {
-                setSelection(e.target.value)
-                localStorage.setItem('os-editor-' + ws.id, e.target.value)
-              }}
-            >
-              {Object.entries(providers).map(
-                ([k, n]) =>
-                  choices.some((c) => c.provider === k) && (
-                    <optgroup key={k} label={n}>
-                      {choices
-                        .filter((c) => c.provider === k)
-                        .map((c) => (
-                          <option value={c.key} key={c.key}>
-                            {c.name}
-                          </option>
-                        ))}
-                    </optgroup>
-                  ),
-              )}
-            </select>
-          ) : (
-            <span>Sem modelo conectado</span>
-          )}
-          <button onClick={settings}>{choices.length ? 'Gerenciar IAs' : 'Conectar IA'}</button>
-        </div>
-      </div>
       <div className="conversation">
         {!id ? (
           <div className="chat-intro">
@@ -548,31 +512,68 @@ export function Chat({
             )}
           </div>
           <div className="compose-actions">
-            <button
-              type="button"
-              aria-label="Anexar arquivos"
-              title="Anexar arquivos"
-              onClick={() => file.current?.click()}
-              disabled={!writable || !project}
-            >
-              <Paperclip size={18} />
-            </button>
-            <button type="button" onClick={() => setPicker('library')}>
-              <FolderOpen size={17} />
-              <span>Biblioteca</span>
-            </button>
-            <button type="button" onClick={() => setPicker('tools')}>
-              <SlidersHorizontal size={17} />
-              <span>Ferramentas</span>
-            </button>
-            <button
-              className="send-btn"
-              aria-label="Enviar mensagem"
-              disabled={!ready}
-              type="submit"
-            >
-              <ArrowUp size={21} />
-            </button>
+            <div className="compose-tools">
+              <button
+                type="button"
+                aria-label="Anexar arquivos"
+                title="Anexar arquivos"
+                onClick={() => file.current?.click()}
+                disabled={!writable || !project}
+              >
+                <Paperclip size={18} />
+              </button>
+              <button type="button" onClick={() => setPicker('library')}>
+                <FolderOpen size={17} />
+                <span>Biblioteca</span>
+              </button>
+              <button type="button" onClick={() => setPicker('tools')}>
+                <SlidersHorizontal size={17} />
+                <span>Ferramentas</span>
+              </button>
+            </div>
+            <div className="compose-model">
+              <div className="agent-control">
+                <i data-online={online ? 'yes' : 'no'} />
+                {choices.length ? (
+                  <select
+                    aria-label="Modelo de IA"
+                    value={choice?.key}
+                    onChange={(e) => {
+                      setSelection(e.target.value)
+                      localStorage.setItem('os-editor-' + ws.id, e.target.value)
+                    }}
+                  >
+                    {Object.entries(providers).map(
+                      ([k, n]) =>
+                        choices.some((c) => c.provider === k) && (
+                          <optgroup key={k} label={n}>
+                            {choices
+                              .filter((c) => c.provider === k)
+                              .map((c) => (
+                                <option value={c.key} key={c.key}>
+                                  {c.name}
+                                </option>
+                              ))}
+                          </optgroup>
+                        ),
+                    )}
+                  </select>
+                ) : (
+                  <span>Sem modelo conectado</span>
+                )}
+                <button type="button" onClick={settings}>
+                  {choices.length ? 'Gerenciar IAs' : 'Conectar IA'}
+                </button>
+              </div>
+              <button
+                className="send-btn"
+                aria-label="Enviar mensagem"
+                disabled={!ready}
+                type="submit"
+              >
+                <ArrowUp size={21} />
+              </button>
+            </div>
           </div>
         </form>
         {!id && Boolean(tools.length) && (
