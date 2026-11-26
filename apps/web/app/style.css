@@ -2,35 +2,30 @@
 @import '@fontsource/dm-sans/latin-400.css';
 @import '@fontsource/dm-sans/latin-500.css';
 @import '@fontsource/dm-sans/latin-700.css';
-@import '@fontsource/barlow-condensed/latin-600.css';
+@import '../../site/design-tokens.css';
 :root {
   color-scheme: light;
-  --bg: #f4f5f7;
-  --paper: #fff;
-  --ink: #172034;
-  --muted: #566477;
-  --line: #d8dde5;
-  --accent: #b73346;
-  --accent-on: #fff;
-  --wash: #f8e8ea;
-  --nav: #17243a;
-  --nav-text: #e8edf5;
-  --nav-active: #344259;
-  --ring: #1677af;
+  --bg: var(--os-canvas);
+  --paper: var(--os-surface);
+  --ink: var(--os-ink);
+  --muted: var(--os-muted);
+  --line: var(--os-line);
+  --accent: var(--os-accent);
+  --accent-on: var(--os-on-accent);
+  --wash: var(--os-wash);
+  --ring: var(--os-accent);
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #141b29;
-  --paper: #202b3d;
-  --ink: #f0f3f8;
-  --muted: #b2bdd0;
-  --line: #405066;
-  --accent: #ffaaa9;
-  --accent-on: #32181f;
-  --wash: #412b3b;
-  --nav: #101827;
-  --nav-active: #2d3b51;
-  --ring: #83ccff;
+  --bg: #191623;
+  --paper: #221e2e;
+  --ink: #f3effa;
+  --muted: #bab2ca;
+  --line: #3c344c;
+  --accent: #c4b5ff;
+  --accent-on: #21173d;
+  --wash: #33294c;
+  --ring: #c4b5ff;
 }
 * {
   box-sizing: border-box;
@@ -60,7 +55,7 @@ button,
   min-height: 38px;
   padding: 8px 13px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--os-radius-sm);
   background: var(--paper);
   color: var(--ink);
   text-decoration: none;
@@ -76,10 +71,14 @@ button:disabled {
   cursor: default;
   opacity: 0.53;
 }
-.primary,
-.primary:hover {
+.primary {
   background: var(--accent);
   border-color: var(--accent);
+  color: var(--accent-on);
+}
+.primary:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 86%, var(--ink));
   color: var(--accent-on);
 }
 button:focus-visible,
@@ -136,10 +135,10 @@ p {
   margin: 0;
 }
 h1 {
-  font:
-    600 clamp(42px, 5vw, 68px)/1 'Barlow Condensed',
-    sans-serif;
-  letter-spacing: -0.025em;
+  font-size: clamp(2.25rem, 4vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.055em;
 }
 h2 {
   font-size: 21px;
@@ -163,7 +162,7 @@ textarea {
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--os-radius-sm);
   padding: 9px 11px;
   width: 100%;
   max-width: 100%;
@@ -204,13 +203,14 @@ input[type='checkbox'] {
 }
 .shell {
   display: grid;
-  grid-template-columns: 226px minmax(0, 1fr);
+  grid-template-columns: 236px minmax(0, 1fr);
   min-height: 100vh;
 }
 .sidebar {
-  background: var(--nav);
-  color: var(--nav-text);
-  padding: 30px 17px;
+  background: var(--bg);
+  color: var(--ink);
+  border-right: 1px solid var(--line);
+  padding: 24px 16px;
   display: flex;
   flex-direction: column;
   gap: 28px;
@@ -236,8 +236,9 @@ input[type='checkbox'] {
   padding-left: 6px;
 }
 .workspace-select {
-  border: 1px solid #435169;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--os-radius-md);
+  background: var(--paper);
   padding: 9px;
   display: flex;
   align-items: center;
@@ -253,23 +254,23 @@ input[type='checkbox'] {
 .workspace-avatar {
   width: 33px;
   height: 35px;
-  border-radius: 5px;
-  background: #52637d;
-  color: white;
+  border-radius: var(--os-radius-sm);
+  background: var(--wash);
+  color: var(--accent);
 }
 .workspace-select > div {
   min-width: 0;
   flex: 1;
 }
 .workspace-select small {
-  color: #abb8cd;
+  color: var(--muted);
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 .workspace-select select {
-  background: var(--nav);
-  color: var(--nav-text);
+  background: var(--paper);
+  color: var(--ink);
   border: 0;
   min-height: 20px;
   padding: 0;
@@ -283,7 +284,7 @@ input[type='checkbox'] {
 .sidebar nav button,
 .sidebar-foot button {
   background: none;
-  color: #c8d2e0;
+  color: var(--muted);
   border: 0;
   justify-content: flex-start;
   font-weight: 500;
@@ -292,19 +293,19 @@ input[type='checkbox'] {
 }
 .sidebar nav button:hover,
 .sidebar nav button[aria-current='page'] {
-  background: var(--nav-active);
-  color: #fff;
+  background: var(--wash);
+  color: var(--accent);
 }
 .sidebar nav button[aria-current='page'] {
-  box-shadow: inset 3px 0 #f38989;
+  font-weight: 700;
 }
 .sidebar nav small {
   margin-left: auto;
-  color: #c1cdde;
+  color: inherit;
 }
 .sidebar-foot {
   margin-top: auto;
-  border-top: 1px solid #3d4c62;
+  border-top: 1px solid var(--line);
   padding-top: 12px;
 }
 .main {
@@ -351,7 +352,7 @@ input[type='checkbox'] {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: var(--os-radius-md);
   overflow: hidden;
   background: var(--paper);
   margin-bottom: 24px;
@@ -375,9 +376,9 @@ input[type='checkbox'] {
 }
 .stats strong {
   display: block;
-  font:
-    600 47px/1.2 'Barlow Condensed',
-    sans-serif;
+  font-size: 2.25rem;
+  line-height: 1.2;
+  letter-spacing: -0.055em;
 }
 .stats span {
   font-size: 12px;
@@ -388,7 +389,7 @@ input[type='checkbox'] {
 .integration {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: var(--os-radius-md);
   padding: 22px;
 }
 .panel,
@@ -422,20 +423,19 @@ input[type='checkbox'] {
   border-right: 1px solid var(--line);
 }
 .days button.selected {
-  background: var(--nav);
-  color: #fff;
+  background: var(--wash);
+  color: var(--accent);
 }
 .days button.selected small {
-  color: #d4deed;
+  color: var(--accent);
 }
 .days small {
   font-size: 11px;
   text-transform: uppercase;
 }
 .days strong {
-  font:
-    600 34px/1 'Barlow Condensed',
-    sans-serif;
+  font-size: 1.55rem;
+  line-height: 1;
 }
 .days button span {
   width: 5px;
@@ -444,7 +444,7 @@ input[type='checkbox'] {
   margin: 3px auto 0;
 }
 .days .has-events {
-  background: #eb7c83;
+  background: var(--accent);
 }
 .day-posts {
   margin-top: 12px;
@@ -582,8 +582,8 @@ input[type='checkbox'] {
   align-items: flex-end;
   justify-content: space-between;
   border-radius: 5px;
-  background: var(--nav);
-  color: #f39899;
+  background: var(--os-dark);
+  color: #c4b5ff;
   padding: 18px;
   aspect-ratio: 2;
 }
@@ -701,7 +701,9 @@ th {
   margin-bottom: 15px;
 }
 .modal header h2 {
-  font: 600 32px 'Barlow Condensed';
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.045em;
 }
 .modal p,
 .modal blockquote {
@@ -757,7 +759,7 @@ summary {
   bottom: 18px;
   right: 18px;
   z-index: 30;
-  background: var(--nav);
+  background: var(--os-dark);
   color: #fff;
   border-radius: 8px;
   padding: 11px 14px;
@@ -799,8 +801,8 @@ summary {
 .auth-art {
   position: relative;
   overflow: hidden;
-  background: #1b2f4c;
-  color: #f2f5fa;
+  background: var(--os-dark);
+  color: var(--os-dark-text);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -826,8 +828,8 @@ summary {
 .reel {
   position: absolute;
   border-radius: 50%;
-  background: repeating-conic-gradient(from 30deg, #f59d99 0 33deg, transparent 34deg 60deg);
-  border: clamp(10px, 1.8vw, 30px) solid #f59d99;
+  background: repeating-conic-gradient(from 30deg, #a695e7 0 33deg, transparent 34deg 60deg);
+  border: clamp(10px, 1.8vw, 30px) solid #a695e7;
   aspect-ratio: 1;
 }
 .reel:after {
@@ -835,8 +837,8 @@ summary {
   position: absolute;
   inset: 35%;
   border-radius: 50%;
-  border: 8px solid #1b2f4c;
-  background: #f59d99;
+  border: 8px solid var(--os-dark);
+  background: #a695e7;
 }
 .reel.big {
   width: 59%;
@@ -851,7 +853,7 @@ summary {
 .track {
   width: 110%;
   height: 13px;
-  border-block: 2px dashed #8192a8;
+  border-block: 2px dashed #9b8db9;
   position: absolute;
   top: 14%;
   transform: rotate(17deg);
@@ -924,7 +926,7 @@ summary {
     margin-bottom: 18px;
   }
   .page-title h1 {
-    font-size: 40px;
+    font-size: 2rem;
   }
   .page-title .primary {
     font-size: 12px;
@@ -944,7 +946,7 @@ summary {
     padding: 14px;
   }
   .days strong {
-    font-size: 27px;
+    font-size: 1.3rem;
   }
   .timezone {
     font-size: 10px;
@@ -1042,15 +1044,18 @@ summary {
   overflow-y: auto;
 }
 .sidebar .chat-nav .new-chat {
-  background: #f6cac7;
-  color: #332635;
+  background: var(--accent);
+  color: var(--accent-on);
   font-weight: 700;
   box-shadow: none;
+}
+.sidebar .chat-nav .new-chat:hover {
+  background: color-mix(in srgb, var(--accent) 86%, var(--ink));
 }
 .nav-label {
   display: block;
   padding: 5px 12px;
-  color: #acbacb;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 700;
 }
@@ -1153,10 +1158,9 @@ summary {
   margin: 0 0 27px;
 }
 .chat-intro h1 {
-  font-size: clamp(48px, 5.4vw, 78px);
-  letter-spacing: -0.035em;
-  line-height: 0.96;
-  font-style: normal;
+  font-size: clamp(2.35rem, 4.8vw, 4.2rem);
+  line-height: 1.02;
+  text-wrap: balance;
 }
 .chat-intro em {
   font: inherit;
@@ -1168,7 +1172,7 @@ summary {
   color: var(--muted);
 }
 .chat-compose {
-  border-radius: 17px;
+  border-radius: var(--os-radius-lg);
   border: 1px solid var(--line);
   padding: 10px;
   background: var(--paper);
@@ -1276,7 +1280,7 @@ summary {
   padding: 6px 8px;
 }
 .compose-actions .send-btn {
-  border-radius: 11px;
+  border-radius: var(--os-radius-md);
   color: var(--accent-on);
   background: var(--accent);
   width: 39px;
@@ -1494,9 +1498,6 @@ summary {
   .fresh .conversation {
     margin: auto;
     padding-block: 32px;
-  }
-  .chat-intro h1 {
-    font-size: 52px;
   }
   .agent-control select {
     max-width: 100px;

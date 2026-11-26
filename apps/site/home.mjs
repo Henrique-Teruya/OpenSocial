@@ -26,23 +26,31 @@ export function landing({ base, app, interest }) {
   return `<main id="conteudo">
     <section class="hero bound" aria-labelledby="headline">
       <div class="intro"><p class="kicker">Estúdio de vídeo e redes sociais</p>
-        <h1 id="headline">Edite vídeos<br>com <em>a sua IA.</em></h1>
-        <p>Conecte os modelos que você já usa e dê a eles ferramentas de produção de vídeo. Do primeiro corte às postagens e aos insights, trabalhe no mesmo estúdio.</p>
-        <div class="actions"><a class="cta" href="#assinatura">Ver assinatura</a><a class="demo-link" href="#edicao">Explorar recursos</a></div>
+        <h1 id="headline">Edite vídeos<br>com a <em>sua IA.</em></h1>
+        <p>Use os modelos que você já conhece para editar vídeos em uma conversa. Organize as versões, planeje os posts e acompanhe os resultados no mesmo estúdio.</p>
+        <div class="actions"><a class="cta" href="#assinatura">Ver assinatura</a><a class="demo-link" href="#estudio">Explorar recursos</a></div>
       </div>
       <figure class="film-console">
         <figcaption><strong><i aria-hidden="true"></i> Entre Picos</strong><span>Filme de exemplo · 8 s</span></figcaption>
-        <video id="filme" controls playsinline preload="none" poster="${assets}entre-picos-capa.webp" width="1120" height="630" aria-label="Exemplo de edição sem áudio. Um trilheiro ao amanhecer, um corte para a serra e os títulos Entre picos, Antes do sol e Acima das nuvens."><source src="${assets}entre-picos.mp4" type="video/mp4"><source src="${assets}entre-picos.webm" type="video/webm"><a href="${assets}entre-picos.mp4">Abrir o filme de exemplo</a></video>
-        <div class="film-tracks" aria-hidden="true"><span></span><span></span><span></span></div>
-        <div class="film-file"><span>entre-picos.mp4</span><span>Versão final</span></div>
+        <video id="filme" controls playsinline preload="metadata" poster="${assets}entre-picos-capa.webp" width="1120" height="630" aria-label="Exemplo de edição sem áudio. Um trilheiro ao amanhecer, um corte para a serra e os títulos Entre picos, Antes do sol e Acima das nuvens."><source src="${assets}entre-picos.mp4" type="video/mp4"><source src="${assets}entre-picos.webm" type="video/webm"><a href="${assets}entre-picos.mp4">Abrir o filme de exemplo</a></video>
+        <div class="film-timeline">
+          <div class="film-ruler" aria-hidden="true"><span>00:00</span><span>00:04</span><span>00:08</span></div>
+          <div class="film-tracks" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="film-file"><span>entre-picos.mp4</span><span>Versão final</span></div>
+        </div>
       </figure>
     </section>
-    <nav class="feature-index" aria-label="Recursos do estúdio" id="estudio"><div class="bound">
-      <a href="#edicao">Edição de vídeo</a><a href="#modelos">Provedores e modelos</a><a href="#calendario">Calendário editorial</a><a href="#insights">Insights</a>
-    </div></nav>
+    <section class="features bound" id="estudio" aria-labelledby="features-heading">
+      <div class="features-head">
+        <h2 id="features-heading">Do corte à publicação</h2>
+        <nav class="feature-index" aria-label="Recursos do estúdio">
+          <a href="#edicao">Edição</a><a href="#modelos">Modelos de IA</a><a href="#calendario">Calendário</a><a href="#insights">Insights</a>
+        </nav>
+      </div>
+      <div class="feature-grid">
 
-    <section class="chapter editing" id="edicao"><div class="bound split">
-      <div class="chapter-copy"><p class="kicker">Edição de vídeo</p><h2>Peça o corte.<br>Assista à versão.</h2>
+    <section class="chapter editing" id="edicao">
+      <div class="chapter-copy"><p class="kicker">Edição de vídeo</p><h3>Peça o corte. Assista à versão.</h3>
         <p>Arraste seus vídeos, fotos e áudios para a conversa. Diga onde cortar, qual cena deve abrir o vídeo e quando o título deve entrar. O modelo usa as ferramentas do estúdio e devolve um arquivo que você pode reproduzir ali mesmo.</p>
         <p>Quer mudar o ritmo? Peça outra versão no mesmo chat. O material original e os cortes anteriores ficam à mão para comparar antes de publicar.</p>
         <details><summary>Como usar estilos e dublagem</summary><p>Digite @ no chat para incluir instruções no pedido. A tipografia cinética destaca palavras no ritmo da fala. Para dublar, escolha o idioma e forneça um áudio de referência com autorização de uso. A dublagem depende dos recursos de voz instalados na ponte de edição.</p></details>
@@ -56,10 +64,10 @@ export function landing({ base, app, interest }) {
         <div class="brief"><span>Seu pedido no chat</span><blockquote>“Abra com a trilha, corte para a serra e termine com ‘Acima das nuvens’. Quero um teaser de oito segundos.”</blockquote></div>
         <a class="file-link" href="#filme"><b aria-hidden="true">▶</b> Ver o filme deste exemplo</a>
       </div>
-    </div></section>
+    </section>
 
-    <section class="chapter models" id="modelos"><div class="bound split">
-      <div class="chapter-copy"><p class="kicker">Provedores e modelos</p><h2>Seu modelo favorito na produção de vídeo.</h2>
+    <section class="chapter models" id="modelos">
+      <div class="chapter-copy"><p class="kicker">Provedores e modelos</p><h3>Escolha a IA para cada edição.</h3>
         <p>Conecte ChatGPT via Codex, Claude ou Antigravity em Configurações. A ponte de edição no seu computador identifica os modelos disponíveis nas suas contas e reúne as opções no seletor do chat.</p>
         <p>Escolha quem vai executar cada pedido. O modelo recebe a mídia e suas instruções, pode aplicar cortes, compor texto na imagem e renderizar o resultado. Ao conectar outro provedor, os modelos dele também entram na lista.</p>
       </div>
@@ -69,10 +77,10 @@ export function landing({ base, app, interest }) {
         <div class="select-model"><label for="model-choice">Modelo para esta edição</label><select id="model-choice"><option value="codex">${providers[0].model}</option></select><small aria-live="polite" id="model-count">1 provedor selecionado</small></div>
         <p class="demo-note">A simulação mostra uma opção por provedor. No seu estúdio, a lista vem das contas conectadas.</p>
       </div>
-    </div></section>
+    </section>
 
-    <section class="chapter planning" id="calendario"><div class="bound split">
-      <div class="chapter-copy"><p class="kicker">Calendário editorial</p><h2>Planeje as postagens enquanto a ideia está fresca.</h2>
+    <section class="chapter planning" id="calendario">
+      <div class="chapter-copy"><p class="kicker">Calendário editorial</p><h3>Agende a versão que você aprovou.</h3>
         <p>Escolha a versão final na biblioteca, escreva a legenda e confira a prévia de cada destino. Você pode guardar o rascunho ou marcar dia, hora e fuso para publicar em uma conta habilitada.</p>
         <p>No calendário, acompanhe o que já saiu e o que ainda precisa de revisão. Cada conta tem seu próprio status. Se um envio pedir atenção, você sabe qual publicação abrir.</p>
       </div>
@@ -84,10 +92,10 @@ export function landing({ base, app, interest }) {
           <li><div class="draft-date">A definir</div><div><small>YouTube</small><strong>O filme completo</strong></div><span class="state">Rascunho</span></li>
         </ol>
       </figure>
-    </div></section>
+    </section>
 
-    <section class="chapter insights" id="insights"><div class="bound split">
-      <div class="chapter-copy"><p class="kicker">Insights por publicação</p><h2>Veja o que acontece depois do play.</h2>
+    <section class="chapter insights" id="insights">
+      <div class="chapter-copy"><p class="kicker">Insights por publicação</p><h3>Veja o que acontece depois do play.</h3>
         <p>Abra os resultados do vídeo e acompanhe como as visualizações evoluem da primeira hora ao primeiro mês. No YouTube, consulte também curtidas, comentários, compartilhamentos e minutos assistidos quando o canal disponibilizar os dados.</p>
         <p>Filtre por projeto, conta, rede ou período. Use o ranking de visualizações para escolher quais vídeos rever com a equipe e exporte a seleção em CSV para montar seu relatório.</p>
       </div>
@@ -95,7 +103,9 @@ export function landing({ base, app, interest }) {
         <label class="metric-select">Métrica do YouTube <select id="metric-choice">${series.map((s, i) => `<option value="${i}">${s.name}</option>`).join('')}</select></label>
         <div aria-live="polite">${series.map(report).join('')}</div>
       </div>
-    </div></section>
+    </section>
+      </div>
+    </section>
 
     <section class="networks bound" id="redes"><div class="section-heading"><p class="kicker">Contas conectadas</p><h2>Entre com a conta da própria rede.</h2><p>A Seele 7th cuida do cadastro do aplicativo. Quando uma rede está disponível, basta escolher Conectar no estúdio e autorizar o acesso na plataforma.</p></div>
       <dl><div><dt>YouTube</dt><dd>Envio de vídeos e métricas em teste com canais autorizados.</dd></div><div><dt>Instagram</dt><dd>Conexão de contas profissionais em preparação.</dd></div><div><dt>TikTok</dt><dd>Conexão de perfil em preparação. Publicação direta ainda indisponível.</dd></div></dl>
