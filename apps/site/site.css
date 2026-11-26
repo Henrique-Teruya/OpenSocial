@@ -205,10 +205,10 @@ dd {
   color: #fff;
 }
 .plan :focus-visible {
-  outline-color: #c4b5ff;
+  outline-color: #ffabae;
 }
 .plan .kicker {
-  color: #c4b5ff;
+  color: #ffabae;
 }
 .plan > div > p:last-child {
   color: var(--os-dark-text);
@@ -217,7 +217,7 @@ dd {
   display: grid;
   gap: 4px;
   justify-items: start;
-  border-left: 1px solid #514660;
+  border-left: 1px solid #44516a;
   padding-left: 15%;
 }
 .price span {
@@ -324,7 +324,7 @@ footer {
   }
   .price {
     border-left: 0;
-    border-top: 1px solid #514660;
+    border-top: 1px solid #44516a;
     padding: 1.5rem 0 0;
   }
   .foot {
@@ -350,10 +350,10 @@ footer {
   color: #fff;
   background: var(--os-dark);
   min-width: 0;
-  border: 1px solid #3b324b;
+  border: 1px solid #25334a;
   border-radius: var(--os-radius-lg);
   padding: clamp(0.65rem, 1.2vw, 0.95rem);
-  box-shadow: 0 24px 45px -28px #211a3270;
+  box-shadow: 0 24px 45px -28px #17243a70;
 }
 .film-console figcaption,
 .film-file,
@@ -380,7 +380,7 @@ footer {
   gap: 0.55rem;
 }
 .film-console figcaption i {
-  background: #c4b5ff;
+  background: #ffabae;
   height: 0.5rem;
   width: 0.5rem;
   border-radius: 50%;
@@ -392,10 +392,10 @@ footer {
   aspect-ratio: 16/9;
   object-fit: cover;
   border-radius: var(--os-radius-sm);
-  background: #13101c;
+  background: #0c1525;
 }
 .film-console video:focus-visible {
-  outline-color: #c4b5ff;
+  outline-color: #ffabae;
 }
 .film-timeline {
   display: grid;
@@ -403,7 +403,7 @@ footer {
   padding-top: 0.55rem;
 }
 .film-ruler {
-  color: #beb1d2;
+  color: #bdcada;
   font:
     0.67rem/1 ui-monospace,
     monospace;
@@ -418,11 +418,11 @@ footer {
   height: 18px;
   border-radius: 3px;
   background:
-    linear-gradient(#211a3244, #211a3244),
+    linear-gradient(#17243a44, #17243a44),
     url(trilha-ao-amanhecer.jpg) center / 46px auto repeat-x;
 }
 .film-tracks span:nth-child(2) {
-  background-image: linear-gradient(#211a3244, #211a3244), url(entre-picos.jpg);
+  background-image: linear-gradient(#17243a44, #17243a44), url(entre-picos.jpg);
 }
 .film-file {
   font-size: 0.75rem;
@@ -579,10 +579,10 @@ footer {
   font-size: 0.8rem;
 }
 .models {
-  background: #f0edf9;
+  background: var(--os-wash);
 }
 .insights {
-  background: #f2f0f7;
+  background: var(--os-canvas);
 }
 .provider-picker {
   padding: 1.15rem 1.25rem 0.45rem;
@@ -643,7 +643,7 @@ select {
   font: inherit;
   color: var(--os-ink);
   background: var(--os-surface);
-  border: 1px solid #a7a0b7;
+  border: 1px solid #acb8c5;
   border-radius: var(--os-radius-sm);
   padding: 0.45rem 2rem 0.45rem 0.65rem;
   min-height: 2.5rem;
@@ -757,7 +757,7 @@ select:disabled {
   width: 55%;
   height: calc(var(--height) * 0.76);
   min-height: 3px;
-  background: #8473d0;
+  background: #c96570;
   border-radius: 4px 4px 0 0;
 }
 .chart li:last-child i {

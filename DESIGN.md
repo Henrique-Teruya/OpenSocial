@@ -8,12 +8,12 @@ O Firecrawl capturou a página inicial do 21st.dev em desktop com viewport de 14
 
 | Papel                    | Valor                 | Uso                                          |
 | ------------------------ | --------------------- | -------------------------------------------- |
-| Fundo                    | `#f7f6fa`             | Página pública e navegação do estúdio        |
+| Fundo                    | `#f4f5f7`             | Página pública e navegação do estúdio        |
 | Superfície               | `#ffffff`             | Formulários, painéis e cartões               |
-| Texto e texto secundário | `#1e192b` e `#615b70` | Títulos, rótulos e descrições                |
-| Divisórias               | `#e2dfea`             | Bordas de cartões, navegação e grupos        |
-| Ação e seleção           | `#5140b6` e `#ece8fa` | Botões primários, links, foco e seleção      |
-| Superfície escura        | `#211a32`             | Filme, assinatura e ilustração de acesso     |
+| Texto e texto secundário | `#172034` e `#526074` | Títulos, rótulos e descrições                |
+| Divisórias               | `#d8dde5`             | Bordas de cartões, navegação e grupos        |
+| Ação e seleção           | `#b73346` e `#f8e8ea` | Botões primários, links, foco e seleção      |
+| Superfície escura        | `#17243a`             | Filme, assinatura e ilustração de acesso     |
 | Raios                    | 8, 12 e 20 px         | Controles, painéis e contêineres em destaque |
 
 DM Sans é a família de interface e dos títulos. Títulos têm peso 700, entrelinha próxima de 1 e espaçamento compacto. Números de calendário e métricas usam algarismos tabulares onde o alinhamento facilita a leitura. Escolhas de cor, tipografia e escala pertencem à implementação do OpenSocial.
@@ -21,7 +21,7 @@ DM Sans é a família de interface e dos títulos. Títulos têm peso 700, entre
 ## Layout e componentes
 
 - **Página pública.** A apresentação é assimétrica, com a proposta à esquerda e o filme reproduzível à direita. A linha do tempo usa fotogramas de _Entre Picos_, junto ao nome e à duração do arquivo. A seção de recursos reúne edição, modelos, calendário e insights em uma grade de duas colunas. As demonstrações usam os controles, dados ilustrativos e mídias do próprio projeto.
-- **Estúdio.** A navegação lateral usa uma superfície neutra, com destaque violeta para a seção ativa e para a ação de criar conversa. Conteúdo e formulários usam painéis de superfície sólida. O tema escuro redefine fundo, bordas, texto, seleção e foco por meio das variáveis do estúdio.
+- **Estúdio.** A navegação lateral usa uma superfície neutra, com destaque vermelho para a seção ativa e para a ação de criar conversa. Conteúdo e formulários usam painéis de superfície sólida. O tema escuro redefine fundo, bordas, texto, seleção e foco por meio das variáveis do estúdio.
 - **Telas estreitas.** A página pública passa para uma coluna a partir de 780 px. Os links de recursos podem ocupar mais de uma linha. O estúdio usa menu lateral recolhível a partir de 700 px. Controles interativos exibem contorno ao receber foco pelo teclado.
 
 Os valores compartilhados ficam em `apps/site/design-tokens.css`. A página pública os carrega em `apps/site/site.css`, e o estúdio em `apps/web/app/style.css`.

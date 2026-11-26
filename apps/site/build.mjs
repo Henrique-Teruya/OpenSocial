@@ -141,7 +141,7 @@ await cp(resolve(here, 'site.css'), resolve(out, 'assets/site.css'))
 await cp(resolve(here, 'design-tokens.css'), resolve(out, 'assets/design-tokens.css'))
 function layout(title, desc, body) {
   return (
-    '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f7f6fa"><title>' +
+    '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f4f5f7"><title>' +
     title +
     '</title><meta name="description" content="' +
     desc +

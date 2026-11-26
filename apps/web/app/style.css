@@ -13,19 +13,19 @@
   --accent: var(--os-accent);
   --accent-on: var(--os-on-accent);
   --wash: var(--os-wash);
-  --ring: var(--os-accent);
+  --ring: #1677af;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #191623;
-  --paper: #221e2e;
-  --ink: #f3effa;
-  --muted: #bab2ca;
-  --line: #3c344c;
-  --accent: #c4b5ff;
-  --accent-on: #21173d;
-  --wash: #33294c;
-  --ring: #c4b5ff;
+  --bg: #141b29;
+  --paper: #202b3d;
+  --ink: #f0f3f8;
+  --muted: #b2bdd0;
+  --line: #405066;
+  --accent: #ffaaa9;
+  --accent-on: #32181f;
+  --wash: #412b3b;
+  --ring: #83ccff;
 }
 * {
   box-sizing: border-box;
@@ -583,7 +583,7 @@ input[type='checkbox'] {
   justify-content: space-between;
   border-radius: 5px;
   background: var(--os-dark);
-  color: #c4b5ff;
+  color: #ffaaa9;
   padding: 18px;
   aspect-ratio: 2;
 }
@@ -828,8 +828,8 @@ summary {
 .reel {
   position: absolute;
   border-radius: 50%;
-  background: repeating-conic-gradient(from 30deg, #a695e7 0 33deg, transparent 34deg 60deg);
-  border: clamp(10px, 1.8vw, 30px) solid #a695e7;
+  background: repeating-conic-gradient(from 30deg, #f59d99 0 33deg, transparent 34deg 60deg);
+  border: clamp(10px, 1.8vw, 30px) solid #f59d99;
   aspect-ratio: 1;
 }
 .reel:after {
@@ -838,7 +838,7 @@ summary {
   inset: 35%;
   border-radius: 50%;
   border: 8px solid var(--os-dark);
-  background: #a695e7;
+  background: #f59d99;
 }
 .reel.big {
   width: 59%;
@@ -853,7 +853,7 @@ summary {
 .track {
   width: 110%;
   height: 13px;
-  border-block: 2px dashed #9b8db9;
+  border-block: 2px dashed #8192a8;
   position: absolute;
   top: 14%;
   transform: rotate(17deg);
