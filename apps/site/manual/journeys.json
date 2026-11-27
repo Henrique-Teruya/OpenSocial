@@ -1,0 +1,87 @@
+{
+  "accounts": [
+    [
+      "networks",
+      "Abra Contas e escolha a rede para iniciar o login.",
+      "Open Contas and choose the provider to begin sign-in."
+    ],
+    [
+      "accounts",
+      "Após o consentimento no provedor, confira o @ no cartão da conta.",
+      "After provider consent, verify the handle on the connected account card."
+    ],
+    [
+      "eligibility",
+      "Teste a conexão para conferir se esse perfil pode agendar.",
+      "Test the connection to check whether this profile can schedule posts."
+    ]
+  ],
+  "publish": [
+    [
+      "publish",
+      "Escolha o vídeo e a conta de destino.",
+      "Choose the video and destination account."
+    ],
+    [
+      "schedule",
+      "Revise a legenda, data, hora e fuso antes de agendar.",
+      "Review the caption, date, time and zone before scheduling."
+    ],
+    [
+      "calendar",
+      "Consulte o calendário e abra a publicação para conferir o horário.",
+      "Open the calendar and check the scheduled publication."
+    ]
+  ],
+  "agents": [
+    [
+      "agents",
+      "Abra o guia de conexão e configure o cliente para o endereço do seu estúdio.",
+      "Open the connection guide and configure the client with your studio URL."
+    ],
+    [
+      "consent",
+      "Confira a ferramenta e clique em Continuar. Você pode limitar o acesso depois.",
+      "Check the tool and select Continuar. You can set limits later."
+    ],
+    [
+      "doctor",
+      "Confira as verificações do CLI, do MCP HTTP e da API.",
+      "Inspect the CLI, HTTP MCP and API diagnostics."
+    ]
+  ],
+  "campaign": [
+    [
+      "plan",
+      "Valide os 15 vídeos e os dois destinos da campanha.",
+      "Validate all 15 videos and both campaign destinations."
+    ],
+    [
+      "partial",
+      "Após a interrupção, consulte o mesmo lote e confira os destinos pendentes.",
+      "After interruption, look up the same batch and inspect its pending destinations."
+    ],
+    [
+      "campaign",
+      "Reaplique o manifesto e confira os 30 IDs distintos.",
+      "Reapply the manifest and verify all 30 distinct publication IDs."
+    ]
+  ],
+  "review": [
+    [
+      "review",
+      "Abra o lote que aguarda o titular. Confira vídeo, destino e horário.",
+      "Open the batch awaiting owner review. Inspect the video, account and time."
+    ],
+    [
+      "approved",
+      "Confirme a revisão e confira o agendamento no resultado.",
+      "Confirm your review and check the resulting schedule."
+    ],
+    [
+      "blocked",
+      "Em um lote bloqueado, leia a causa por destino antes de tentar novamente.",
+      "For a blocked batch, read each destination’s reason before retrying."
+    ]
+  ]
+}
