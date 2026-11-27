@@ -83,14 +83,17 @@ function start({ animate, inView, stagger, press }) {
     const limit = root.scrollHeight - innerHeight
     const top = Math.min(limit, Math.max(0, target.getBoundingClientRect().top + scrollY - offset))
     const distance = Math.abs(top - scrollY)
+    // O endereço muda no clique, como na navegação nativa.
+    if (location.hash !== url.hash) history.pushState(null, '', url.hash)
     cancel()
     scrolling = animate(scrollY, top, {
       duration: Math.min(1.2, 0.5 + distance / 4000),
       ease,
       onUpdate: (y) => scrollTo(0, y),
-      // Atualiza o endereço no fim para manter :target, o histórico e o foco do teclado.
+      // O teclado continua a partir da seção de destino.
       onComplete: () => {
-        if (location.hash !== url.hash) location.hash = url.hash
+        if (target.tabIndex < 0) target.setAttribute('tabindex', '-1')
+        target.focus({ preventScroll: true })
       },
     })
   })
