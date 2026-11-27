@@ -1,0 +1,10 @@
+#!/bin/sh
+# A foreign binary at this common path belongs to the existing installation.
+link="$3/usr/local/bin/opensocial"
+if [ -e "$link" ] || [ -L "$link" ]; then
+  [ "$(readlink "$link")" = '/Applications/OpenSocial.app/Contents/MacOS/opensocial' ] || {
+    echo 'Another program already owns /usr/local/bin/opensocial.' >&2
+    exit 1
+  }
+fi
+exit 0

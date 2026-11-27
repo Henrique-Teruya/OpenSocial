@@ -1,0 +1,62 @@
+:root {
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  color: #222325;
+  background: #f9f7f3;
+}
+main {
+  max-width: 28rem;
+  margin: 32px auto;
+  padding: 10px 22px;
+}
+h1 {
+  font-size: 1.9rem;
+  letter-spacing: -0.045em;
+  margin: 0.5em 0;
+}
+fieldset {
+  margin: 0 0 1.4rem;
+  padding: 0;
+  border: 0;
+}
+legend {
+  font-weight: 650;
+  margin-bottom: 0.6rem;
+}
+label {
+  display: block;
+  margin: 0.5rem 0;
+}
+input {
+  accent-color: #88332e;
+}
+input[type='url'] {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  font: inherit;
+}
+button {
+  background: #262727;
+  color: white;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  padding: 9px 24px;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+}
+.login,
+#status {
+  font-size: 0.9rem;
+}
+#status {
+  min-height: 1.5em;
+}
+input:focus-visible,
+button:focus-visible {
+  outline: 3px solid #3684b5;
+}

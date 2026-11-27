@@ -29,8 +29,6 @@ A suíte com dez casos passou, incluindo autorização e PKCE, aprovação human
 
 No exercício Docker da mesma data, o Chrome e os clientes MCP stdio e HTTP operaram sobre PostgreSQL, Redis/BullMQ e SeaweedFS. Após substituir os volumes da instalação de ensaio e restaurar o dump e os objetos, a conta voltou a autenticar, o post conservou o ID remoto simulado e o vídeo restaurado pôde ser baixado com o tamanho original. A instalação principal respondeu a `/health` e publicou 40 operações com esquemas de resposta no OpenAPI. A homologação nas redes reais continua dependente das credenciais e dos acessos do operador.
 
-## Chat e conexões
+## Chat, agendamento e CLI
 
-A suíte ampliada tem 14 testes. Cobre upload de vídeo, áudio e imagem, versões de conversa, cancelamento, retomada, revogação da ponte, isolamento de modelos por provedor e retorno OAuth com respostas de ensaio das três redes. No Chrome, o teste percorre Configurações, conexão de teste, seleção de modelo, inclusão e inspeção do Markdown, envio e reabertura da conversa.
-
-O ensaio opcional `node --import tsx tests/studio-live.mts` usa uma conta local autenticada do Codex, Docker e mídia sintética. Ele aciona o pareamento em um workspace temporário, envia um vídeo, pede tipografia animada e uma segunda versão e compara os quadros decodificados com o original. Use `STUDIO_TEST_PROVIDER=antigravity` ou `claude` para trocar de provedor. O ensaio usa a cota do provedor selecionado.
+A suíte verifica prévias e confirmações do CLI, acesso por conta, fonte da sugestão, fuso, conflito de horário e revisão após atraso. Para validar a publicação em uma conta real, confira o estado final e o identificador remoto no provedor correspondente.

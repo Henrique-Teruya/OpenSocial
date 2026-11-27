@@ -9,28 +9,41 @@ import {
   Film,
   Plus,
   Upload,
-  Download,
   KeyRound,
   Link2,
 } from 'lucide-react'
+import { deliveryLabels, RemoteReview } from './delivery'
 import { useQuery } from '@tanstack/react-query'
 import { Badge, Empty, Modal, Network, PostList } from './components'
-import { rpc, type Item, dateLabel, localInstant, networks } from './client'
+import { accountLabel, rpc, request, type Item, dateLabel, localInstant, networks } from './client'
 import { uploadFile } from './composer'
+import { TikTokReview } from './tiktok-review'
 type Actions = { done: (s: string) => void; problem: (e: unknown) => void }
+const calendarPreviewSize = 3
+const dayPageSize = 6
+type OpenPublication = (item: Item, trigger: HTMLButtonElement) => void
+
 export function Calendar({
   rows,
   open,
   zone,
 }: {
   rows: Item[]
-  open: (i: Item) => void
+  open: OpenPublication
   zone: string
 }) {
-  const [base, setBase] = useState(() => new Date()),
-    [mode, setMode] = useState('month')
-  const today = base.toLocaleDateString('sv-SE', { timeZone: zone }),
-    [y, m, d] = today.split('-').map(Number)
+  const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short' })
+  const today = dayFormat.format(new Date())
+  const todayAtNoon = new Date(today + 'T12:00:00Z')
+  const [base, setBase] = useState(todayAtNoon)
+  const [mode, setMode] = useState('month')
+  const [selectedDay, setSelectedDay] = useState<{
+    date: string
+    trigger: HTMLButtonElement
+  } | null>(null)
+  const y = base.getUTCFullYear(),
+    m = base.getUTCMonth() + 1,
+    d = base.getUTCDate()
   const first = new Date(Date.UTC(y, m - 1, mode === 'month' ? 1 : d, 12)),
     start = new Date(+first - ((first.getUTCDay() + 6) % 7) * 86400000)
   const days =
@@ -47,23 +60,32 @@ export function Calendar({
           },
           (_, i) => new Date(+start + i * 86400000),
         )
+  const byDay = new Map<string, Item[]>()
+  for (const post of [...rows].sort(
+    (a, b) => Date.parse(a.due_at || a.created_at) - Date.parse(b.due_at || b.created_at),
+  )) {
+    const key = dayFormat.format(new Date(post.due_at || post.created_at))
+    const items = byDay.get(key)
+    if (items) items.push(post)
+    else byDay.set(key, [post])
+  }
   function move(n: number) {
     const next = new Date(base)
     if (mode === 'month') {
-      next.setDate(1)
-      next.setMonth(next.getMonth() + n)
-    } else next.setDate(next.getDate() + n * (mode === 'week' ? 7 : 1))
+      next.setUTCDate(1)
+      next.setUTCMonth(next.getUTCMonth() + n)
+    } else next.setUTCDate(next.getUTCDate() + n * (mode === 'week' ? 7 : 1))
     setBase(next)
   }
   return (
     <section className="panel">
       <div className="section-top">
-        <h2>{base.toLocaleString('pt-BR', { month: 'long', year: 'numeric', timeZone: zone })}</h2>
+        <h2>{base.toLocaleString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h2>
         <div className="row">
           <button className="icon" aria-label="Anterior" onClick={() => move(-1)}>
             <ChevronLeft size={17} />
           </button>
-          <button onClick={() => setBase(new Date())}>Hoje</button>
+          <button onClick={() => setBase(todayAtNoon)}>Hoje</button>
           <button className="icon" aria-label="Seguinte" onClick={() => move(1)}>
             <ChevronRight size={17} />
           </button>
@@ -76,31 +98,119 @@ export function Calendar({
       </div>
       <div className={'calendar ' + mode}>
         {days.map((day) => {
-          const key = day.toISOString().slice(0, 10),
-            items = rows.filter(
-              (p) =>
-                new Date(p.due_at || p.created_at).toLocaleDateString('sv-SE', {
-                  timeZone: zone,
-                }) === key,
-            )
+          const key = day.toISOString().slice(0, 10)
+          const items = byDay.get(key) ?? []
+          const remaining = items.length - calendarPreviewSize
+          const moreLabel = remaining === 1 ? 'publicação no dia' : 'publicações no dia'
           return (
             <div className={'cal-day ' + (key === today ? 'today' : '')} key={key}>
               <small>
                 {day.toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'UTC' })}
               </small>
               <b>{day.getUTCDate()}</b>
-              {items.map((p) => (
-                <button key={p.id} onClick={() => open(p)}>
+              {items.slice(0, calendarPreviewSize).map((p) => (
+                <button key={p.id} onClick={(event) => open(p, event.currentTarget)}>
                   {p.payload.title || p.media_name}
                 </button>
               ))}
+              {remaining > 0 && (
+                <button
+                  className="cal-more"
+                  aria-haspopup="dialog"
+                  aria-label={`+ ${remaining} ${moreLabel}`}
+                  onClick={(event) => setSelectedDay({ date: key, trigger: event.currentTarget })}
+                >
+                  + {remaining} <span>{moreLabel}</span>
+                </button>
+              )}
             </div>
           )
         })}
       </div>
+      {selectedDay && (
+        <DayPublications
+          date={selectedDay.date}
+          rows={byDay.get(selectedDay.date) ?? []}
+          zone={zone}
+          open={open}
+          close={() => setSelectedDay(null)}
+          returnFocus={selectedDay.trigger}
+        />
+      )}
     </section>
   )
 }
+
+function DayPublications({
+  date,
+  rows,
+  zone,
+  open,
+  close,
+  returnFocus,
+}: {
+  date: string
+  rows: Item[]
+  zone: string
+  open: OpenPublication
+  close: () => void
+  returnFocus: HTMLButtonElement
+}) {
+  const [page, setPage] = useState(1)
+  const pageCount = Math.max(1, Math.ceil(rows.length / dayPageSize))
+  const currentPage = Math.min(page, pageCount)
+  const start = (currentPage - 1) * dayPageSize
+  const label = new Date(date + 'T12:00:00Z').toLocaleDateString('pt-BR', {
+    timeZone: 'UTC',
+    dateStyle: 'long',
+  })
+  return (
+    <Modal title={`Publicações de ${label}`} close={close} returnFocus={returnFocus}>
+      {rows.length ? (
+        <>
+          <div className="calendar-day-list">
+            <PostList
+              rows={rows.slice(start, start + dayPageSize)}
+              zone={zone}
+              open={open}
+              timeOnly
+            />
+          </div>
+          {pageCount > 1 ? (
+            <footer className="calendar-pagination" aria-label="Paginação das publicações">
+              <button
+                className="icon"
+                aria-label="Página anterior"
+                disabled={currentPage === 1}
+                onClick={() => setPage(currentPage - 1)}
+              >
+                <ChevronLeft size={17} />
+              </button>
+              <span role="status">
+                Página {currentPage} de {pageCount} · {rows.length} publicações
+              </span>
+              <button
+                className="icon"
+                aria-label="Próxima página"
+                disabled={currentPage === pageCount}
+                onClick={() => setPage(currentPage + 1)}
+              >
+                <ChevronRight size={17} />
+              </button>
+            </footer>
+          ) : (
+            <p>
+              {rows.length} {rows.length === 1 ? 'publicação' : 'publicações'}
+            </p>
+          )}
+        </>
+      ) : (
+        <p>Nenhuma publicação neste dia.</p>
+      )}
+    </Modal>
+  )
+}
+
 export function Library({
   items,
   projects,
@@ -218,6 +328,33 @@ export function Library({
     </>
   )
 }
+function AccountAvatar({ account, workspaceId }: { account: Item; workspaceId: string }) {
+  const [failedUrl, setFailedUrl] = useState('')
+  const { data } = useQuery<{ url: string | null }>({
+    queryKey: ['accounts', workspaceId, 'avatar', account.id],
+    queryFn: () => request('/api/social/accounts/' + encodeURIComponent(account.id) + '/avatar'),
+    enabled: account.status === 'connected',
+    staleTime: 5 * 60_000,
+  })
+  const url = account.status === 'connected' ? data?.url : null
+  return (
+    <span className="account-avatar" aria-hidden="true">
+      {url && url !== failedUrl ? (
+        <img
+          src={url}
+          alt=""
+          width={44}
+          height={44}
+          referrerPolicy="no-referrer"
+          onError={() => setFailedUrl(url)}
+        />
+      ) : (
+        Array.from(String(account.name ?? '').trim())[0]?.toLocaleUpperCase('pt-BR') || '?'
+      )}
+    </span>
+  )
+}
+
 export function Accounts({
   ws,
   rows,
@@ -226,135 +363,330 @@ export function Accounts({
   settings,
 }: Actions & { ws: Item; rows: Item[]; settings: () => void }) {
   const [sim, setSim] = useState(''),
-    [opening, setOpening] = useState('')
+    [opening, setOpening] = useState(''),
+    [pair, setPair] = useState<Item | null>(null)
   async function connect(platform: string, accountId?: string) {
     setOpening(accountId || platform)
     try {
-      const r = await rpc('accounts_connect', { platform, accountId })
-      location.assign(r.url)
+      const r = await rpc('accounts_connect', { platform, accountId, externalBrowser: true })
+      if (r.userCode) {
+        setPair(r)
+        setOpening('')
+      } else location.assign(r.url)
     } catch (e) {
       problem(e)
       setOpening('')
     }
   }
+  function disconnect(account: Item) {
+    if (confirm('Desconectar ' + account.name + ' e remover suas métricas locais?'))
+      rpc('accounts_disconnect', { id: account.id })
+        .then(() => done('Conta desconectada.'))
+        .catch(problem)
+  }
+  const canManage = ws.role !== 'viewer'
+  const otherAccounts = rows.filter((account) => !Object.hasOwn(networkSetup, account.platform))
   return (
     <>
+      {pair && (
+        <Modal title="Autorizar conta" close={() => setPair(null)}>
+          <p>
+            Abra a autorização no navegador e informe o código <strong>{pair.userCode}</strong>.
+          </p>
+          <a className="button" href={pair.url} target="_blank" rel="noreferrer">
+            Autorizar na rede
+          </a>
+          <button
+            onClick={async () => {
+              try {
+                await rpc('accounts_connection_finish', { id: pair.id })
+                setPair(null)
+                done('Conta conectada.')
+              } catch (e) {
+                problem(e)
+              }
+            }}
+          >
+            Concluí a autorização
+          </button>
+        </Modal>
+      )}
       <div className="section-top">
-        <h2>Conectar uma rede</h2>
+        <h2>Redes sociais</h2>
         {!ws.managed &&
           ws.role === 'owner' &&
           ws.platforms.some((p: Item) => networkSetup[p.platform] && !p.ready) && (
             <button className="text-button" onClick={settings}>
-              Ativar redes em Configurações
+              Configurar aplicativo próprio
             </button>
           )}
       </div>
       <div className="integration-grid">
-        {ws.platforms.map((p: Item) => (
-          <section className="integration" key={p.platform}>
-            <Network platform={p.platform} />
-            {p.platform === 'simulated' && p.configured ? (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault()
-                  try {
-                    await rpc('accounts_simulate', { name: sim })
-                    setSim('')
-                    done('Destino de testes conectado.')
-                  } catch (e) {
-                    problem(e)
-                  }
-                }}
-              >
-                <input
-                  required
-                  placeholder="Nome do destino de teste"
-                  aria-label="Nome do destino de teste"
-                  value={sim}
-                  onChange={(e) => setSim(e.target.value)}
-                />
-                <button>Adicionar</button>
-              </form>
-            ) : networkSetup[p.platform] ? (
-              <>
-                <p>
-                  {p.ready
-                    ? networkSetup[p.platform].detail
-                    : 'Aguardando ativação pelo administrador.'}
-                </p>
-                <button
-                  disabled={!p.ready || Boolean(opening) || ws.role === 'viewer'}
-                  onClick={() => void connect(p.platform)}
+        {ws.platforms.map((p: Item) => {
+          const network = networkSetup[p.platform]
+          const accounts = network ? rows.filter((account) => account.platform === p.platform) : []
+          const connected = accounts.some((account) => account.status === 'connected')
+          return (
+            <section className="integration" key={p.platform}>
+              <Network platform={p.platform} />
+              {p.platform === 'simulated' && p.configured ? (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    try {
+                      await rpc('accounts_simulate', { name: sim })
+                      setSim('')
+                      done('Destino de testes conectado.')
+                    } catch (e) {
+                      problem(e)
+                    }
+                  }}
                 >
-                  <Link2 size={15} />{' '}
-                  {opening === p.platform
-                    ? 'Abrindo…'
-                    : 'Conectar com ' + networkSetup[p.platform].login}
-                </button>
-              </>
-            ) : (
-              <small>Indisponível nesta instalação</small>
-            )}
-          </section>
-        ))}
+                  <input
+                    required
+                    placeholder="Nome do destino de teste"
+                    aria-label="Nome do destino de teste"
+                    value={sim}
+                    onChange={(e) => setSim(e.target.value)}
+                  />
+                  <button>Adicionar</button>
+                </form>
+              ) : network ? (
+                <>
+                  {accounts.length > 0 && (
+                    <ul className="integration-accounts">
+                      {accounts.map((account) => (
+                        <li className="integration-account" key={account.id}>
+                          <AccountAvatar account={account} workspaceId={ws.id} />
+                          <div className="account-identity">
+                            <b>{accountLabel(account.name, account.handle)}</b>
+                            <Badge state={account.status} />
+                            {account.status === 'connected' && account.diagnosis?.blocked && (
+                              <small>{account.diagnosis.blocked.message}</small>
+                            )}
+                            {canManage &&
+                              p.ready &&
+                              account.status === 'connected' &&
+                              p.platform === 'instagram' &&
+                              !account.capabilities?.analytics && (
+                                <button
+                                  className="text-button"
+                                  aria-label={'Renovar acesso de ' + account.name}
+                                  disabled={Boolean(opening)}
+                                  onClick={() => void connect(p.platform, account.id)}
+                                >
+                                  {opening === account.id
+                                    ? 'Abrindo…'
+                                    : 'Renovar acesso a métricas'}
+                                </button>
+                              )}
+                          </div>
+                          {canManage &&
+                            p.platform === 'tiktok' &&
+                            p.posting &&
+                            account.status === 'connected' &&
+                            !account.capabilities?.publish && (
+                              <button
+                                className="text-button"
+                                disabled={Boolean(opening)}
+                                onClick={() => void connect('tiktok', account.id)}
+                              >
+                                Autorizar publicação
+                              </button>
+                            )}
+                          {canManage &&
+                            (account.status === 'connected' ? (
+                              <button
+                                className="text-button"
+                                aria-label={'Desconectar ' + account.name}
+                                onClick={() => disconnect(account)}
+                              >
+                                Desconectar
+                              </button>
+                            ) : (
+                              <button
+                                className="text-button"
+                                aria-label={'Reconectar ' + account.name}
+                                disabled={!p.ready || Boolean(opening)}
+                                onClick={() => void connect(p.platform, account.id)}
+                              >
+                                {opening === account.id ? 'Abrindo…' : 'Reconectar'}
+                              </button>
+                            ))}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {p.platform === 'tiktok' &&
+                    connected &&
+                    (!accounts.some((a) => a.capabilities?.publish) || p.posting === 'private') && (
+                      <small>
+                        {p.posting === 'private' && 'Direct Post em teste com perfis privados. '}
+                        <a
+                          href="https://www.tiktok.com/tiktokstudio/upload"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Publicar ou agendar no TikTok Studio
+                        </a>
+                      </small>
+                    )}
+                  {!connected && (!p.ready || !accounts.length) && (
+                    <p>
+                      {p.ready
+                        ? network.detail
+                        : p.callbackAllowed === false
+                          ? p.configured
+                            ? 'Falta um endereço público HTTPS para conectar.'
+                            : 'A conexão oficial está em preparação.'
+                          : 'Aguardando ativação pelo administrador.'}
+                    </p>
+                  )}
+                  {!accounts.length && (
+                    <button
+                      disabled={!p.ready || Boolean(opening) || !canManage}
+                      onClick={() => void connect(p.platform)}
+                    >
+                      <Link2 size={15} />
+                      {opening === p.platform ? 'Abrindo…' : 'Conectar com ' + network.login}
+                    </button>
+                  )}
+                  {accounts.length > 0 && p.ready && canManage && (
+                    <details className="integration-manage">
+                      <summary>Adicionar outra conta</summary>
+                      <button disabled={Boolean(opening)} onClick={() => void connect(p.platform)}>
+                        {opening === p.platform ? 'Abrindo…' : 'Autorizar com ' + network.login}
+                      </button>
+                    </details>
+                  )}
+                </>
+              ) : (
+                <small>Indisponível nesta instalação</small>
+              )}
+            </section>
+          )
+        })}
       </div>
-      <div className="section-top">
-        <h2>Contas do workspace</h2>
-      </div>
-      {rows.length ? (
-        rows.map((a) => (
-          <div className="record" key={a.id}>
-            <Network platform={a.platform} />
-            <b>{a.name}</b>
-            <Badge state={a.status} />
-            {a.status === 'connected' ? (
-              <button
-                onClick={() => {
-                  if (confirm('Desconectar ' + a.name + ' e remover suas métricas locais?'))
-                    rpc('accounts_disconnect', { id: a.id })
-                      .then(() => done('Conta desconectada.'))
-                      .catch(problem)
-                }}
-              >
-                Desconectar
-              </button>
-            ) : (
-              a.platform !== 'simulated' && (
-                <button
-                  disabled={
-                    Boolean(opening) ||
-                    ws.role === 'viewer' ||
-                    !ws.platforms.some((p: Item) => p.platform === a.platform && p.ready)
-                  }
-                  onClick={() => void connect(a.platform, a.id)}
-                >
-                  {opening === a.id ? 'Abrindo…' : 'Reconectar'}
-                </button>
-              )
-            )}
-          </div>
-        ))
-      ) : (
-        <Empty title="Nenhuma conta conectada" detail="As contas autorizadas aparecem aqui." />
+      {otherAccounts.length > 0 && (
+        <section>
+          <h2>Outros destinos</h2>
+          {otherAccounts.map((account) => (
+            <div className="record" key={account.id}>
+              <Network platform={account.platform} />
+              <b>{account.name}</b>
+              <Badge state={account.status} />
+              {canManage && account.status === 'connected' && (
+                <button onClick={() => disconnect(account)}>Desconectar</button>
+              )}
+            </div>
+          ))}
+        </section>
       )}
     </>
   )
 }
+const publicationMetricLabels = {
+  views: 'Visualizações',
+  likes: 'Curtidas',
+  comments: 'Comentários',
+}
+const countFormat = new Intl.NumberFormat('pt-BR')
+
+function PublicationMetrics({ id, zone }: { id: string; zone: string }) {
+  const { data, isPending, isError, isFetching, refetch } = useQuery({
+    queryKey: ['publication-counts', id],
+    queryFn: () => rpc('analytics_publication_counts', { publicationId: id }),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  })
+  return (
+    <section
+      className="publication-metrics"
+      aria-label="Métricas da publicação"
+      aria-busy={isFetching}
+    >
+      <dl>
+        {Object.entries(publicationMetricLabels).map(([metric, label]) => (
+          <div key={metric}>
+            <dt>{label}</dt>
+            <dd>
+              {typeof data?.[metric] === 'number' ? (
+                countFormat.format(data[metric])
+              ) : (
+                <>
+                  <span aria-hidden="true">—</span>
+                  <span className="sr-only">{isPending ? 'Consultando' : 'Indisponível'}</span>
+                </>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {isPending && <p role="status">Consultando métricas…</p>}
+      {data?.savedAt && <p>Inclui dados da última coleta · {dateLabel(data.savedAt, zone)}</p>}
+      {isError && (
+        <div className="row">
+          <p role="status">A rede não retornou as métricas.</p>
+          <button className="text-button" disabled={isFetching} onClick={() => void refetch()}>
+            Tentar novamente
+          </button>
+        </div>
+      )}
+      {data?.state === 'authorization_required' && (
+        <p>O acesso às métricas precisa ser autorizado na rede.</p>
+      )}
+      {data?.state === 'unavailable' && (
+        <p>A rede ainda não disponibilizou métricas para este vídeo.</p>
+      )}
+    </section>
+  )
+}
+
 export function Detail({
   id,
   zone,
+  owner,
   close,
   done,
   problem,
-}: Actions & { id: string; zone: string; close: () => void }) {
+  returnFocus,
+}: Actions & {
+  id: string
+  owner: boolean
+  zone: string
+  close: () => void
+  returnFocus?: HTMLButtonElement
+}) {
   const { data: p, error } = useQuery({
       queryKey: ['detail', id],
       queryFn: () => rpc('publications_get', { id }),
       refetchInterval: 3500,
     }),
-    [at, setAt] = useState(''),
+    [at, setAt] = useState(() => {
+      const params = new URLSearchParams(location.search)
+      const reviewed = params.get('reviewAt')
+      if (params.get('publication') !== id || !reviewed || !Number.isFinite(Date.parse(reviewed)))
+        return ''
+      return new Intl.DateTimeFormat('sv-SE', {
+        timeZone: zone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      })
+        .format(new Date(reviewed))
+        .replace(' ', 'T')
+    }),
     [edit, setEdit] = useState(false),
-    [caption, setCaption] = useState('')
+    [caption, setCaption] = useState(''),
+    [tiktok, setTikTok] = useState<Item | null>(null),
+    [tiktokApproval, setTikTokApproval] = useState('')
+  const isTikTok = p?.platform === 'tiktok'
+  const settings = tiktok ?? p?.payload?.tiktok ?? {}
+  const reviewKey = JSON.stringify([id, p?.version, at, zone, settings])
   async function change(op: string, values: Item) {
     try {
       await rpc(op, { id, ...values })
@@ -365,61 +697,145 @@ export function Detail({
     }
   }
   return (
-    <Modal title="Detalhe da publicação" close={close}>
+    <Modal title="Detalhe da publicação" close={close} returnFocus={returnFocus}>
       {error ? (
         <p role="alert">{error.message}</p>
       ) : p ? (
         <>
           <Network platform={p.platform} />
           <h3>{p.payload.title || p.media_name}</h3>
-          <p>{p.account_name}</p>
+          <p>{accountLabel(p.account_name, p.account_handle)}</p>
           <Badge state={p.status} />
+          {p.status === 'confirmed' && <PublicationMetrics id={id} zone={zone} />}
           <blockquote>{p.payload.caption || 'Sem legenda'}</blockquote>
-          {p.error && <p className="error">{p.error}</p>}
-          {p.remote_id && <p>ID remoto · {p.remote_id}</p>}
+          {p.error && (
+            <p className="error">
+              {p.error} {p.error_code && <code>{p.error_code}</code>}
+            </p>
+          )}
+          {p.remote_id && (
+            <p>
+              {p.remote_id_kind === 'submission' ? 'Referência de envio' : 'ID remoto'} ·{' '}
+              {p.remote_id}
+            </p>
+          )}
+          {p.verified_visibility && <p>Visibilidade confirmada · {p.verified_visibility}</p>}
           {p.remote_url && (
             <a href={p.remote_url} target="_blank" rel="noreferrer">
               Ver publicação na rede
             </a>
           )}
+          {p.diagnosis.originalDueAt && (
+            <p>
+              Horário original · {dateLabel(p.diagnosis.originalDueAt, zone)}
+              <br />
+              Horário previsto · {dateLabel(p.diagnosis.nextAt || p.due_at, zone)}
+            </p>
+          )}
+          {p.sent_at && (
+            <p>
+              Primeira tentativa · {dateLabel(p.sent_at, zone)} · Atraso de{' '}
+              {Math.ceil((p.diagnosis.delaySeconds ?? 0) / 60)} min
+            </p>
+          )}
+          {p.diagnosis.stage && (
+            <p>Etapa · {deliveryLabels[p.diagnosis.stage] ?? p.diagnosis.stage}</p>
+          )}
+          {p.diagnosis.nextAt && <p>Próxima execução · {dateLabel(p.diagnosis.nextAt, zone)}</p>}
+          {p.diagnosis.needsReview && (
+            <RemoteReview post={p} zone={zone} owner={owner} change={change} />
+          )}
+          {owner && p.diagnosis.canRevise && (
+            <button
+              onClick={() =>
+                void change('publications_review', {
+                  version: p.version,
+                  timezone: zone,
+                  decision: 'revise',
+                  confirm: true,
+                })
+              }
+            >
+              Reabrir rascunho para corrigir a rejeição
+            </button>
+          )}
           <h3>Histórico</h3>
           {p.attempts.map((a: Item, i: number) => (
             <div className="record" key={i}>
-              <Badge state={a.state} />
+              {deliveryLabels[a.state] ?? <Badge state={a.state} />}
               <small>{dateLabel(a.created_at, zone)}</small>
-              {a.detail}
+              {a.detail} {a.code && <code>{a.code}</code>}{' '}
+              {a.http_status && 'HTTP ' + a.http_status} {a.support_id && ' · ' + a.support_id}{' '}
+              {a.next_at && dateLabel(a.next_at, zone)}
             </div>
           ))}
-          {['draft', 'scheduled'].includes(p.status) && (
+          {(['draft', 'scheduled'].includes(p.status) ||
+            p.diagnosis.canRetry ||
+            (owner && (p.diagnosis.needsReview || p.error_code === 'resume_required'))) && (
             <>
+              {isTikTok && (
+                <TikTokReview
+                  accountId={p.account_id}
+                  mediaId={p.media_id}
+                  caption={p.payload.caption}
+                  settings={settings}
+                  change={setTikTok}
+                  approved={tiktokApproval === reviewKey}
+                  approve={(approved) => setTikTokApproval(approved ? reviewKey : '')}
+                />
+              )}
               <label>
                 Agendar em {zone}
                 <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
               </label>
               <footer>
-                <button
-                  onClick={() => {
-                    if (confirm('Cancelar esta publicação?'))
-                      void change('publications_cancel', { version: p.version })
-                  }}
-                >
-                  Cancelar publicação
-                </button>
+                {['draft', 'scheduled'].includes(p.status) && (
+                  <button
+                    onClick={() => {
+                      if (confirm('Cancelar esta publicação?'))
+                        void change('publications_cancel', { version: p.version })
+                    }}
+                  >
+                    Cancelar publicação
+                  </button>
+                )}
                 <button
                   className="primary"
+                  disabled={isTikTok && tiktokApproval !== reviewKey}
                   onClick={() => {
                     try {
-                      void change('publications_schedule', {
+                      const review = p.diagnosis.needsReview || p.error_code === 'resume_required'
+                      if (
+                        review &&
+                        !confirm(
+                          p.error_code === 'resume_required'
+                            ? 'Continuar o envio pela referência existente?'
+                            : 'Você conferiu a ausência deste vídeo na conta? Se ele já foi publicado, repetir pode duplicá-lo.',
+                        )
+                      )
+                        return
+                      void change(review ? 'publications_review' : 'publications_schedule', {
+                        ...(review && {
+                          decision: p.error_code === 'resume_required' ? 'resume' : 'retry_absent',
+                          confirm: true,
+                        }),
                         version: p.version,
                         timezone: zone,
                         ...(at ? { at: localInstant(at, zone) } : {}),
+                        ...(isTikTok && { tiktokConsent: true, tiktok: settings }),
                       })
                     } catch (e) {
                       problem(e)
                     }
                   }}
                 >
-                  {at ? 'Agendar' : 'Publicar agora'}
+                  {p.error_code === 'resume_required'
+                    ? 'Continuar tentativa'
+                    : p.diagnosis.needsReview
+                      ? 'Confirmei a ausência e quero repetir'
+                      : at
+                        ? 'Agendar'
+                        : 'Publicar agora'}
                 </button>
               </footer>
             </>
@@ -451,7 +867,7 @@ export function Detail({
               )}
             </>
           )}
-          {['unknown', 'failed', 'action_required'].includes(p.status) && (
+          {p.diagnosis.canReconcile && p.error_code !== 'resume_required' && (
             <button onClick={() => void change('publications_reconcile', {})}>
               Reconciliar resultado
             </button>
@@ -461,225 +877,5 @@ export function Detail({
         <p>Carregando…</p>
       )}
     </Modal>
-  )
-}
-export function Analytics({
-  accounts,
-  projects,
-  problem,
-}: Pick<Actions, 'problem'> & { accounts: Item[]; projects: Item[] }) {
-  const [acct, setAcct] = useState(''),
-    [project, setProject] = useState(''),
-    [platform, setPlatform] = useState(''),
-    [from, setFrom] = useState(''),
-    [to, setTo] = useState('')
-  const args = {
-    accountId: acct || undefined,
-    projectId: project || undefined,
-    platform: platform || undefined,
-    from: from ? new Date(from + 'T00:00:00').toISOString() : undefined,
-    to: to ? new Date(+new Date(to + 'T00:00:00') + 86400000).toISOString() : undefined,
-  }
-  const [mediaId, setMediaId] = useState(''),
-    [metric, setMetric] = useState('views')
-  const { data: records = [], error } = useQuery({
-    queryKey: ['metrics', args],
-    queryFn: async () => {
-      const all: Item[] = []
-      for (let offset = 0; ; offset += 200) {
-        const batch = await rpc('analytics_list', { ...args, limit: 200, offset })
-        all.push(...batch)
-        if (batch.length < 200) return all
-      }
-    },
-  })
-  const mediaChoices = new Map(records.map((r: Item) => [r.media_id, r.media_name]))
-  const rows = records.filter((r: Item) => !mediaId || r.media_id === mediaId)
-  const series = new Map<string, Item[]>()
-  for (const r of rows)
-    if (r.metric === metric && typeof r.value === 'number') {
-      const values = series.get(r.publication_id) || []
-      values.push(r)
-      series.set(r.publication_id, values)
-    }
-  const latest = new Map<string, Item>()
-  for (const r of rows as Item[])
-    if (r.metric === 'views' && r.value != null && !latest.has(r.publication_id))
-      latest.set(r.publication_id, r)
-  async function download() {
-    try {
-      let lines = '',
-        offset = 0
-      for (;;) {
-        const p = await rpc('analytics_csv', {
-          ...args,
-          mediaId: mediaId || undefined,
-          offset,
-          limit: 200,
-        })
-        lines += offset ? '\r\n' + p.csv.split('\r\n').slice(1).join('\r\n') : p.csv
-        if (p.count < 200) break
-        offset += 200
-      }
-      const href = URL.createObjectURL(
-        new Blob(['\uFEFF', lines], { type: 'text/csv;charset=utf-8' }),
-      )
-      const a = document.createElement('a')
-      a.href = href
-      a.download = 'opensocial-metricas.csv'
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(href), 1000)
-    } catch (e) {
-      problem(e)
-    }
-  }
-  return (
-    <>
-      <div className="toolbar">
-        <select
-          aria-label="Plataforma"
-          value={platform}
-          onChange={(e) => setPlatform(e.target.value)}
-        >
-          <option value="">Todas as redes</option>
-          {['youtube', 'instagram', 'simulated'].map((p) => (
-            <option key={p} value={p}>
-              {networks[p]}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Conta" value={acct} onChange={(e) => setAcct(e.target.value)}>
-          <option value="">Todas as contas</option>
-          {accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Projeto" value={project} onChange={(e) => setProject(e.target.value)}>
-          <option value="">Todos os projetos</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <input
-          aria-label="Início"
-          type="date"
-          value={from}
-          onChange={(e) => setFrom(e.target.value)}
-        />
-        <input aria-label="Fim" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        <select
-          value={mediaId}
-          aria-label="Comparar vídeo"
-          onChange={(e) => setMediaId(e.target.value)}
-        >
-          <option value="">Todos os vídeos</option>
-          {[...mediaChoices].map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <button onClick={download}>
-          <Download size={15} /> CSV
-        </button>
-      </div>
-      {error && <p role="alert">{error.message}</p>}
-      {rows.length ? (
-        <>
-          <section className="panel">
-            <div className="section-top">
-              <h2>Evolução por destino</h2>
-              <select
-                aria-label="Métrica da evolução"
-                value={metric}
-                onChange={(e) => setMetric(e.target.value)}
-              >
-                {[...new Set(['views', ...rows.map((r: Item) => r.metric).filter(Boolean)])].map(
-                  (v) => (
-                    <option key={v}>{v}</option>
-                  ),
-                )}
-              </select>
-            </div>
-            {[...series].map(([id, values]) => {
-              const points = [...values].sort(
-                  (a, b) => +new Date(a.observed_at) - +new Date(b.observed_at),
-                ),
-                max = Math.max(1, ...points.map((p) => p.value))
-              return (
-                <figure className="metric-series" key={id}>
-                  <figcaption>
-                    <b>{points[0].account_name}</b> · {points[0].media_name} · {points[0].unit}
-                  </figcaption>
-                  <div>
-                    {points.map((p, i) => (
-                      <span key={i}>
-                        <meter value={p.value} max={max} min={0} />
-                        <small>
-                          {p.slot} · {p.value}
-                        </small>
-                      </span>
-                    ))}
-                  </div>
-                </figure>
-              )
-            })}
-            {series.size === 0 && <p>Aguardando valores medidos para esta métrica.</p>}
-          </section>
-          <h2>Snapshots por publicação</h2>
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  {['Vídeo', 'Conta', 'Métrica', 'Valor', 'Coleta'].map((s) => (
-                    <th key={s}>{s}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r: Item, i: number) => (
-                  <tr key={i}>
-                    <td>{r.media_name}</td>
-                    <td>{r.account_name}</td>
-                    <td>{r.metric || '—'}</td>
-                    <td>
-                      {r.value ??
-                        (r.availability === 'unavailable' ? 'Indisponível' : 'Aguardando')}
-                    </td>
-                    <td>{r.slot || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {Object.keys(networks).map((n) => {
-            const rank = [...latest.values()]
-              .filter((r) => r.platform === n)
-              .sort((a, b) => b.value - a.value)
-            return rank.length ? (
-              <section key={n}>
-                <h2>Visualizações · {networks[n]}</h2>
-                {rank.map((r) => (
-                  <div className="rank" key={r.publication_id}>
-                    <span>{r.media_name}</span>
-                    <meter min={0} max={Math.max(1, rank[0].value)} value={r.value} />
-                    <b>{r.value}</b>
-                  </div>
-                ))}
-              </section>
-            ) : null
-          })}
-        </>
-      ) : (
-        <Empty
-          title="As métricas aparecem após a publicação"
-          detail="As coletas são feitas por destino em 1 hora, 24 horas, 7 dias e 30 dias."
-        />
-      )}
-    </>
   )
 }

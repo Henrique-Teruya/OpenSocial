@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import logo from '../public/opensocial-ai-dois-picos-barras-120.png'
-import { networks, statusNames, dateLabel, type Item } from './client'
+import { accountLabel, networks, statusNames, dateLabel, type Item } from './client'
 export function Brand() {
   return (
     <div className="brand">
@@ -26,10 +26,12 @@ export function Modal({
   title,
   close,
   children,
+  returnFocus,
 }: {
   title: string
   close: () => void
   children: ReactNode
+  returnFocus?: HTMLElement
 }) {
   return (
     <Dialog.Root
@@ -40,7 +42,16 @@ export function Modal({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="overlay" />
-        <Dialog.Content className="modal" aria-describedby={undefined}>
+        <Dialog.Content
+          className="modal"
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            if (returnFocus?.isConnected) {
+              event.preventDefault()
+              returnFocus.focus()
+            }
+          }}
+        >
           <header>
             <Dialog.Title>{title}</Dialog.Title>
             <Dialog.Close asChild>
@@ -102,25 +113,34 @@ export function PostList({
   rows,
   open,
   zone,
+  timeOnly = false,
 }: {
   rows: Item[]
-  open: (i: Item) => void
+  open: (i: Item, trigger: HTMLButtonElement) => void
   zone: string
+  timeOnly?: boolean
 }) {
+  const clock = timeOnly
+    ? new Intl.DateTimeFormat('pt-BR', { timeZone: zone, hour: '2-digit', minute: '2-digit' })
+    : null
   return (
     <div className="post-list">
       {rows.map((p) => (
-        <button className="post" key={p.id} onClick={() => open(p)}>
+        <button className="post" key={p.id} onClick={(event) => open(p, event.currentTarget)}>
           <span className="film-icon">
             <Film size={19} />
           </span>
           <span className="post-main">
             <b>{p.payload.title || p.media_name}</b>
             <small>
-              {p.account_name} · {networks[p.platform]}
+              {accountLabel(p.account_name, p.account_handle)} · {networks[p.platform]}
             </small>
           </span>
-          <span className="when">{dateLabel(p.due_at || p.created_at, zone)}</span>
+          <span className="when">
+            {clock
+              ? clock.format(new Date(p.due_at || p.created_at))
+              : dateLabel(p.due_at || p.created_at, zone)}
+          </span>
           <Badge state={p.status} />
           <ArrowUpRight size={16} />
         </button>

@@ -5,6 +5,10 @@ x-app: &app
   environment: &env
     APP_SECRET: ${APP_SECRET:?execute npm run setup}
     PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+    OPENSOCIAL_AUTH_SERVER: ${OPENSOCIAL_AUTH_SERVER:-false}
+    OPENSOCIAL_AUTH_URL: ${OPENSOCIAL_AUTH_URL:-}
+    OPENSOCIAL_AUTH_NETWORKS: ${OPENSOCIAL_AUTH_NETWORKS:-}
+    LOCAL_SOCIAL_CALLBACK_ORIGIN: ${LOCAL_SOCIAL_CALLBACK_ORIGIN:-}
     DATABASE_URL: postgresql://opensocial:${POSTGRES_PASSWORD:?execute npm run setup}@db/opensocial
     REDIS_URL: redis://redis:6379
     S3_ENDPOINT: http://storage:8333
@@ -17,9 +21,13 @@ x-app: &app
     YOUTUBE_CLIENT_SECRET: ${YOUTUBE_CLIENT_SECRET:-}
     INSTAGRAM_CLIENT_ID: ${INSTAGRAM_CLIENT_ID:-}
     INSTAGRAM_CLIENT_SECRET: ${INSTAGRAM_CLIENT_SECRET:-}
+    INSTAGRAM_CONFIG_ID: ${INSTAGRAM_CONFIG_ID:-}
     MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-536870912}
     TIKTOK_CLIENT_ID: ${TIKTOK_CLIENT_ID:-}
     TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
+    TIKTOK_VIDEO_LIST: ${TIKTOK_VIDEO_LIST:-false}
+    TIKTOK_USER_STATS: ${TIKTOK_USER_STATS:-false}
+    TIKTOK_POSTING: ${TIKTOK_POSTING:-}
     META_VERSION: ${META_VERSION:-v27.0}
 services:
   db:
@@ -58,11 +66,11 @@ services:
     <<: *app
     environment:
       <<: *env
+      BETTER_AUTH_API_KEY: ${BETTER_AUTH_API_KEY:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
     build: .
-    volumes: ["./tools:/app/tools:ro"]
     depends_on:
       db: {condition: service_healthy}
       storage: {condition: service_started}

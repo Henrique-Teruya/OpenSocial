@@ -112,8 +112,7 @@ footer,
 .brand,
 .network,
 .check,
-.timezone,
-.rank {
+.timezone {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -307,6 +306,14 @@ input[type='checkbox'] {
   margin-top: auto;
   border-top: 1px solid var(--line);
   padding-top: 12px;
+}
+.sidebar-foot .text-button {
+  padding: 8px 12px;
+  font-size: 14px;
+  text-decoration: none;
+}
+.sidebar-foot .text-button:hover {
+  text-decoration: underline;
 }
 .main {
   min-width: 0;
@@ -596,6 +603,59 @@ input[type='checkbox'] {
   align-content: space-between;
   gap: 18px;
 }
+.integration-accounts {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.integration-account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.account-avatar {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--accent);
+  font-weight: 700;
+}
+.account-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.account-identity {
+  display: grid;
+  justify-items: start;
+  flex: 1 1 7rem;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.integration-account .text-button {
+  min-height: 32px;
+  padding-block: 4px;
+  font-size: 12px;
+}
+.integration-manage summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+.integration-manage button {
+  margin-top: 8px;
+}
 .panel form,
 .modal form,
 .integration form,
@@ -652,8 +712,32 @@ input[type='checkbox'] {
   min-height: 20px;
   background: var(--wash);
 }
+.cal-day button + button {
+  margin-top: 3px;
+}
+.cal-day .cal-more {
+  min-height: 28px;
+  white-space: normal;
+  background: var(--paper);
+  color: var(--accent);
+}
 .cal-day.today {
   box-shadow: inset 0 3px var(--accent);
+}
+.calendar-day-list .when {
+  display: block;
+  white-space: nowrap;
+}
+.calendar-day-list .post-main small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modal .calendar-pagination {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
 }
 .table-scroll,
 pre {
@@ -669,9 +753,6 @@ th {
   padding: 9px;
   border-bottom: 1px solid var(--line);
   text-align: left;
-}
-.rank meter {
-  flex: 1;
 }
 .overlay,
 .scrim {
@@ -716,6 +797,32 @@ th {
 .modal footer {
   justify-content: flex-end;
   margin-top: 12px;
+}
+.publication-metrics {
+  margin-block: 14px;
+}
+.publication-metrics dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.publication-metrics dl > div {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--os-radius-sm);
+}
+.publication-metrics dt {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.publication-metrics dd {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .form-block {
   display: grid;
@@ -991,6 +1098,24 @@ summary {
   .cal-day small {
     font-size: 9px;
   }
+  .calendar:not(.day) .cal-more span {
+    display: none;
+  }
+  .calendar-day-list .post {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    column-gap: 8px;
+  }
+  .calendar-day-list .post .film-icon {
+    display: none;
+  }
+  .calendar-day-list .post-main {
+    grid-row: span 2;
+  }
+  .calendar-day-list .when,
+  .calendar-day-list .badge {
+    justify-self: end;
+  }
   .section-top {
     flex-wrap: wrap;
   }
@@ -1019,26 +1144,171 @@ summary {
   border-radius: 4px;
   padding: 2px 5px;
 }
-.metric-series {
-  margin: 12px 0;
-}
-.metric-series > div {
+.analytics-filters {
   display: grid;
-  gap: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1.3fr)) repeat(2, minmax(0, 1fr));
 }
-.metric-series span {
+.analytics-filters label {
+  color: var(--muted);
+  min-width: 0;
+}
+.analytics-filters label > * {
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+}
+.analytics-note {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin-block: 4px 14px;
+}
+.analytics-networks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+.analytics-network:only-child {
+  grid-column: 1 / -1;
+}
+.analytics-network .section-top select {
+  min-width: 0;
+  max-width: 100%;
+}
+.analytics-figure {
+  margin: 14px 0 0;
+}
+.analytics-legend {
   display: flex;
-  gap: 9px;
+  flex-wrap: wrap;
+  column-gap: clamp(12px, 3vw, 32px);
+  row-gap: 6px;
+  margin: 0 0 18px;
+}
+.analytics-legend dt {
+  display: flex;
+  gap: 6px;
   align-items: center;
+  color: var(--muted);
+  font-size: 12px;
 }
-.metric-series meter {
-  width: min(60%, 360px);
+.analytics-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
 }
-.metric-series small {
+.analytics-legend dd {
+  margin: 0 0 0 15px;
+  font-size: clamp(16px, 2.6vw, 22px);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.analytics-plot {
+  display: flex;
+  gap: 7px;
+  align-items: stretch;
+  height: 232px;
+}
+.analytics-network .analytics-plot {
+  height: 190px;
+}
+.analytics-plot-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.analytics-plot canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.analytics-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  font-size: 11px;
+  color: var(--muted);
+}
+.analytics-scale.audience {
+  color: #9462cb;
+  text-align: left;
+}
+.analytics-figure figcaption {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 5px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.analytics-figure .analytics-single-day {
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+}
+.chart-scrubber {
+  display: grid;
+  flex: 1;
+  max-width: 240px;
+  text-align: center;
+  font-size: inherit;
+}
+.chart-scrubber input {
+  padding: 0;
+  margin: 0;
+  min-height: 16px;
+  accent-color: var(--accent);
+}
+.analytics-ranking {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 14px 0 0;
+  list-style: none;
+}
+.analytics-ranking li {
+  display: grid;
+  grid-template-columns: minmax(62px, 95px) minmax(24px, 1fr) minmax(76px, auto);
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.analytics-ranking li > div {
+  height: 12px;
+  border-radius: 20px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.analytics-ranking i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.analytics-ranking b,
+.analytics-ranking small {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.chart-empty {
+  padding: 22px 8px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 850px) {
+  .analytics-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .analytics-networks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
-/* Chat de edição */
+/* Chat de publicação */
 .sidebar {
   gap: 18px;
   overflow-y: auto;

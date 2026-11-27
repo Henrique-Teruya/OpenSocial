@@ -66,6 +66,7 @@ export function Subscription({ locked }: { locked: boolean }) {
       <section className="panel">
         <p className="eyebrow">Assinatura do estúdio</p>
         <h1>OpenSocial Estúdio</h1>
+        <a href="/docs/pt-BR/start.html">Guia de instalação</a>
         <p className="bill-price">
           R$ 100,00 <small>por estúdio / mês</small>
         </p>

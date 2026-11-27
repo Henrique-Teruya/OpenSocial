@@ -51,7 +51,7 @@ define(
     if (i.approve) {
       const g = (
         await c.q.query(
-          "SELECT g.id FROM grants g JOIN members m ON m.workspace_id=g.workspace_id AND m.user_id=g.user_id WHERE g.id=$1 AND NOT g.revoked AND g.expires_at>now() AND m.role='owner'",
+          "SELECT g.id FROM effective_grants g JOIN members m ON m.workspace_id=g.workspace_id AND m.user_id=g.user_id WHERE g.id=$1 AND g.active AND 'admin'=ANY(g.scopes) AND m.role='owner'",
           [h.grant_id],
         )
       )[0]

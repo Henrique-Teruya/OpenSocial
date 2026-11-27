@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth'
+import { dash } from '@better-auth/infra'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { fromNodeHeaders } from 'better-auth/node'
 import type { FastifyRequest } from 'fastify'
@@ -15,6 +16,7 @@ import {
   type Actor,
 } from '../../packages/core/config.ts'
 export function authentication(db: Database) {
+  const dashboardKey = process.env.BETTER_AUTH_API_KEY?.trim()
   return betterAuth({
     appName: 'OpenSocial',
     baseURL: origin(),
@@ -22,6 +24,9 @@ export function authentication(db: Database) {
     trustedOrigins: [origin()],
     database: drizzleAdapter(db.orm, { provider: 'pg', schema }),
     emailAndPassword: { enabled: true, minPasswordLength: 10 },
+    plugins: dashboardKey
+      ? [dash({ apiKey: dashboardKey, activityTracking: { enabled: false } })]
+      : [],
     advanced: {
       ipAddress: { ipAddressHeaders: ['x-opensocial-peer'] },
       useSecureCookies: origin().startsWith('https:'),
@@ -40,11 +45,17 @@ export async function principal(db: Database, auth: Auth, req: FastifyRequest): 
     const match = /^Bearer (os_[A-Za-z0-9_-]+)$/.exec(req.headers.authorization)
     if (!match) throw new Fault('unauthorized', 'Credencial inválida.', 401)
     const [g] = await db.query(
-      'SELECT g.*,m.role FROM grants g JOIN members m ON g.workspace_id=m.workspace_id AND g.user_id=m.user_id WHERE digest=$1 AND NOT revoked AND expires_at>now()',
+      'SELECT g.*,m.role,g.expires_at<=now() AS expired FROM effective_grants g JOIN members m ON g.workspace_id=m.workspace_id AND g.user_id=m.user_id WHERE digest=$1',
       [hash(match[1])],
     )
-    if (!g || (req.headers['x-workspace-id'] && req.headers['x-workspace-id'] !== g.workspace_id))
-      throw new Fault('unauthorized', 'Delegação expirada ou inválida.', 401)
+    if (
+      !g ||
+      g.revoked ||
+      (req.headers['x-workspace-id'] && req.headers['x-workspace-id'] !== g.workspace_id)
+    )
+      throw new Fault('unauthorized', 'Delegação inválida ou revogada.', 401)
+    if (g.expired)
+      throw new Fault('credential_expired', 'A delegação expirou. Entre novamente.', 401)
     return {
       workspaceId: g.workspace_id,
       userId: g.user_id,
@@ -52,6 +63,7 @@ export async function principal(db: Database, auth: Auth, req: FastifyRequest): 
       scopes: g.scopes,
       accounts: g.accounts,
       grantId: g.id,
+      grantExpiresAt: g.expires_at ? new Date(g.expires_at).toISOString() : undefined,
     }
   }
   const user = await sessionUser(auth, req)

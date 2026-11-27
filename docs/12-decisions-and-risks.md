@@ -7,7 +7,7 @@
 | API dedicada e worker | A interface web, os clientes de agentes e o processamento em segundo plano podem evoluir e reiniciar independentemente. |
 | Agendamento pelo servidor | Oferece comportamento consistente em YouTube e Instagram e mantém registro local de vencimento, cancelamento e entrega real. |
 | S3 e SeaweedFS | Instalação independente de nuvem com endpoints S3. Instalações existentes podem fornecer armazenamento compatível. O repositório comunitário MinIO foi arquivado em abril de 2026. [SeaweedFS](https://github.com/seaweedfs/seaweedfs) · [MinIO](https://github.com/minio/minio) |
-| Edição comercial | A Seele 7th opera o serviço por assinatura e os aplicativos das redes sociais. Consulte a [licença desta edição](../LICENSE). |
+| AGPL-3.0 | Desktop, CLI e servidor próprio usam a [licença do projeto](../LICENSE). A hospedagem gerenciada é uma oferta futura. |
 
 ## Referências de produto verificadas em 19/11/2026
 
@@ -25,4 +25,4 @@ Postiz usa AGPL e publicou release em 13 de novembro. É referência para schedu
 
 Os bloqueios externos para homologação são o projeto Google, um canal autorizado, o aplicativo Meta, a conta profissional e as revisões requeridas para o público atendido. TikTok e X dependem ainda da adequação de uso ou dos créditos contratados pelo operador.
 
-A descoberta de modelos usa os recursos publicados pelo CLI instalado. Versões antigas do Antigravity podem expor apenas o modelo padrão. Login, plano e cotas de cada provedor determinam a disponibilidade da execução. As contas do workspace compartilham o catálogo que o proprietário conectou.
+A disponibilidade da IA depende da autorização do plano do usuário no provedor e das funções que ele permite no chat integrado ou no cliente oficial via MCP.

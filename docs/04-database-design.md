@@ -16,4 +16,4 @@ Referências compostas ligam projeto, mídia, conta e grupo ao mesmo workspace. 
 
 ## Conversas e conexões
 
-`chats` organiza conversas por projeto e workspace. Cada linha de `edit_runs` contém o pedido original, a resposta, o modelo escolhido e as instruções congeladas. `edit_assets` preserva entradas e saídas por turno. Uma concessão temporária vincula cada execução à ponte que a recebeu. As saídas só aparecem na biblioteca após a conclusão transacional da versão. `studio_links` mantém o catálogo por conexão e `social_apps` guarda as credenciais OAuth cifradas por workspace.
+`chats` organiza as conversas por usuário, projeto e workspace. A tabela `chat_runs` guarda pedido, modelo, resposta, estado e propostas de publicação por turno. `studio_links` vincula o provedor autorizado ao usuário. `social_apps` permite ao titular de uma instalação independente manter sua configuração de OAuth cifrada.

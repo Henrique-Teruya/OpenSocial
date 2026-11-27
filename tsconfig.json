@@ -17,6 +17,7 @@
     "resolveJsonModule": true
   },
   "include": [
+    "desktop/server.ts",
     "apps/**/*.ts",
     "apps/**/*.tsx",
     "packages/**/*.ts",

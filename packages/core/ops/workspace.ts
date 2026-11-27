@@ -1,7 +1,14 @@
+import { brokerEnabled } from '../../integrations/broker-client.ts'
+import { studioScopes } from '../access.ts'
 import { z } from 'zod'
 import { define, id, name, zone, page, memberOnly } from '../catalog.ts'
 import { uid, one, token, hash, origin, Fault, scopes, type Actor } from '../config.ts'
-import { callbackAllowed, configured, socialCallback } from '../../integrations/index.ts'
+import {
+  callbackAllowed,
+  configured,
+  socialCallback,
+  tiktokPosting,
+} from '../../integrations/index.ts'
 import type { Sql } from '../../database/index.ts'
 import { billingMode } from '../subscriptions.ts'
 define(
@@ -11,7 +18,13 @@ define(
   false,
   {},
   async ({ q, a, w }) => ({
-    ...(await one(q, 'SELECT * FROM workspaces WHERE id=$1', [w])),
+    ...(await one(
+      q,
+      a.role === 'owner' && !a.grantId
+        ? 'SELECT id,name,timezone,integration_scopes,integration_accounts FROM workspaces WHERE id=$1'
+        : 'SELECT id,name,timezone FROM workspaces WHERE id=$1',
+      [w],
+    )),
     role: a.role,
     managed: billingMode() !== 'local',
     scopes: a.scopes,
@@ -19,7 +32,7 @@ define(
     grantId: a.grantId || null,
     platforms: await Promise.all(
       ['youtube', 'instagram', 'simulated', 'tiktok', 'x'].map(async (platform) => {
-        const active =
+        const own =
           configured(platform) ||
           (billingMode() === 'local' &&
             (
@@ -28,13 +41,16 @@ define(
                 platform,
               ])
             ).length > 0)
-        const allowed = platform === 'simulated' || callbackAllowed(platform)
+        const managed = !own && brokerEnabled(platform)
+        const active = own || managed
+        const allowed = managed || platform === 'simulated' || callbackAllowed(platform)
         return {
           platform,
           configured: active,
           ready: active && allowed,
           callbackAllowed: allowed,
           callback: socialCallback(platform),
+          ...(platform === 'tiktok' && { posting: tiktokPosting() }),
         }
       }),
     ),
@@ -77,7 +93,7 @@ define(
 )
 define('workspace_list', 'Listar workspaces acessíveis.', 'read', false, {}, async ({ q, a, w }) =>
   q.query(
-    'SELECT w.*,m.role FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=$1 AND ($2::text IS NULL OR w.id=$2) ORDER BY w.name',
+    'SELECT w.id,w.name,w.timezone,m.role FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=$1 AND ($2::text IS NULL OR w.id=$2) ORDER BY w.name',
     [a.userId, a.grantId ? w : null],
   ),
 )
@@ -197,6 +213,32 @@ define(
     ]),
 )
 define(
+  'workspace_integration_limits',
+  'Definir os limites opcionais das ferramentas conectadas ao estúdio.',
+  'admin',
+  true,
+  {
+    scopes: z.array(z.enum(scopes)).max(scopes.length).nullable(),
+    accounts: z.array(id).nullable(),
+  },
+  async ({ q, a, w }, i) => {
+    memberOnly(a)
+    if (i.accounts?.length) {
+      const rows = await q.query(
+        'SELECT id FROM social_accounts WHERE workspace_id=$1 AND id=ANY($2::text[])',
+        [w, i.accounts],
+      )
+      if (rows.length !== new Set(i.accounts).size)
+        throw new Fault('invalid_account', 'Escolha contas deste estúdio.')
+    }
+    return one(
+      q,
+      'UPDATE workspaces SET integration_scopes=$2,integration_accounts=$3 WHERE id=$1 RETURNING id,integration_scopes,integration_accounts',
+      [w, i.scopes, i.accounts],
+    )
+  },
+)
+define(
   'agents_list',
   'Consultar delegações, escopos e expiração.',
   'admin',
@@ -210,14 +252,14 @@ define(
 )
 define(
   'agents_create',
-  'Emitir credencial delegada para agente. A concessão requer o titular.',
+  'Criar uma chave de integração com o acesso padrão do estúdio ou limites específicos.',
   'admin',
   true,
   {
     name,
-    scopes: z.array(z.enum(scopes)).min(1),
-    accounts: z.array(id).nullable(),
-    days: z.number().int().min(1).max(365),
+    scopes: z.array(z.enum(scopes)).min(1).default(studioScopes),
+    accounts: z.array(id).nullable().default(null),
+    days: z.number().int().min(1).max(365).nullable().default(null),
   },
   async ({ q, a, w }, i) => {
     memberOnly(a)
@@ -227,7 +269,7 @@ define(
 export async function grant(
   q: Sql,
   a: Actor,
-  i: { name: string; scopes: string[]; accounts: string[] | null; days: number },
+  i: { name: string; scopes: string[]; accounts: string[] | null; days: number | null },
 ) {
   if (i.accounts)
     for (const acct of i.accounts)
@@ -247,7 +289,7 @@ export async function grant(
       hash(credential),
       i.scopes,
       i.accounts,
-      new Date(Date.now() + i.days * 86400000),
+      i.days === null ? null : new Date(Date.now() + i.days * 86400000),
     ],
   )
   return { id, credential }

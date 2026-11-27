@@ -14,6 +14,7 @@ import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { createHash } from 'node:crypto'
 import { dataDir, Fault } from '../core/config.ts'
 const exec = promisify(execFile)
 export const maxBytes = () => Number(process.env.MAX_UPLOAD_BYTES || 536870912)
@@ -28,6 +29,23 @@ function cloud() {
   }))
 }
 const root = () => resolve(dataDir(), 'media')
+export async function storageReady() {
+  const s = cloud()
+  if (s)
+    await s.send(new HeadBucketCommand({ Bucket: bucket() }), {
+      abortSignal: AbortSignal.timeout(5000),
+    })
+  else if (!(await stat(root())).isDirectory()) throw Error('storage_unavailable')
+}
+export async function probeMedia(key: string) {
+  const { stream } = await openMedia(key, 'bytes=0-0')
+  try {
+    for await (const chunk of stream) if (chunk.length) return
+  } finally {
+    stream.destroy()
+  }
+  throw Error('empty_media')
+}
 export async function initStorage() {
   const s = cloud()
   if (!s) return mkdir(root(), { recursive: true })
@@ -55,14 +73,21 @@ async function mediaFormat(path: string) {
   if (['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip'].includes(magic.slice(4, 8))) return 'mov'
   throw new Fault('invalid_media', 'Envie MP4, MOV, MP3, WAV, M4A, PNG, JPEG ou WebP.')
 }
-export async function ingest(stream: Readable, key: string, _name?: string) {
+export async function ingest(
+  stream: Readable,
+  key: string,
+  _name?: string,
+  expectedSha256?: string,
+) {
   const dir = await mkdtemp(join(tmpdir(), 'opensocial-')),
     file = join(dir, 'video')
   let size = 0
+  const digest = expectedSha256 ? createHash('sha256') : undefined
   try {
     const limiter = new Transform({
       transform(chunk, _, done) {
         size += chunk.length
+        digest?.update(chunk)
         done(
           size > maxBytes()
             ? new Fault('too_large', 'O arquivo ultrapassa o limite de upload.', 413)
@@ -72,6 +97,8 @@ export async function ingest(stream: Readable, key: string, _name?: string) {
       },
     })
     await pipeline(stream, limiter, createWriteStream(file))
+    if (digest && digest.digest('hex') !== expectedSha256)
+      throw new Fault('media_hash_mismatch', 'O arquivo mudou desde a pré-validação do lote.', 409)
     const format = await mediaFormat(file)
     let info
     try {
@@ -168,6 +195,7 @@ export async function ingest(stream: Readable, key: string, _name?: string) {
       audioCodec: info.streams.find((s: any) => s.codec_type === 'audio')?.codec_name ?? null,
       duration,
       size,
+      ...(expectedSha256 && { sha256: expectedSha256 }),
       ratio: video ? video.width / video.height : null,
     }
   } finally {

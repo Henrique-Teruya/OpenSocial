@@ -1,11 +1,11 @@
 # Produto e critério de sucesso
 
-Criadores, estúdios e equipes editam mídias em conversa e operam várias contas a partir de um workspace. Um projeto agrupa os arquivos e as campanhas. O arquivo pode ser reutilizado. Cada conta recebe uma publicação independente e conserva seu próprio resultado.
+Criadores e equipes organizam vídeos prontos e operam várias contas em um workspace. Cada conta recebe um texto, um horário e um resultado próprios.
 
 ## Primeiro percurso
 
 1. O proprietário conecta sua IA em Configurações. O chat abre uma conversa em branco com seleção dos modelos disponíveis.
-2. O usuário anexa mídias, seleciona documentos Markdown e envia o pedido. O agente devolve a edição ao chat. A conversa admite revisões e mantém os arquivos anteriores.
+2. O usuário escolhe um vídeo da biblioteca e pede ao chat uma legenda e hashtags. A IA prepara a proposta e o usuário confere vídeo, texto, destino e horário.
 3. O operador ou agente escolhe contas, texto, hashtags, dados específicos da rede, horário e fuso. Confere a prévia por destino.
 4. Um worker envia cada destino e consulta a confirmação oficial. O usuário pode reabrir o painel ou iniciar outra sessão do agente e obter os mesmos IDs, tentativas e métricas.
 5. Se um destino exige reconexão, os outros conservam o agendamento e os resultados já obtidos.
@@ -14,7 +14,7 @@ Criadores, estúdios e equipes editam mídias em conversa e operam várias conta
 
 O painel, a API REST e o MCP compartilham o catálogo de operações. O primeiro cliente é o Codex local via stdio. Clientes remotos usam HTTP com OAuth e PKCE ou um token delegado. O administrador define o alcance e a validade de cada delegação. O OpenSocial executa as operações sem serviço de inferência próprio.
 
-A versão inclui biblioteca, composer, calendário, filtros, histórico, painel de métricas, CSV, membros, auditoria e Docker. YouTube e Instagram têm adaptadores oficiais cuja homologação depende de contas reais. A simulação local é identificada como tal. TikTok oferece conexão de perfil via Login Kit. Direct Post e X permanecem no roteiro. O chat admite edição criativa, dublagem e instruções personalizadas.
+O aplicativo inclui biblioteca, composição de posts, calendário, histórico de entrega, métricas, CSV, membros e auditoria. O desktop e o CLI acessam o perfil local ou servidor próprio. O modo simulado permite verificar o percurso completo antes da homologação dos adaptadores de YouTube, Instagram e TikTok em contas reais.
 
 ## Navegação da documentação
 

@@ -1,0 +1,63 @@
+# Separate rehearsal stack. All services are confined to an internal network.
+x-runner: &runner
+  image: ${OPENSOCIAL_TEST_IMAGE:-opensocial-local:0.1}
+  pull_policy: never
+  environment:
+    DATABASE_URL: postgresql://rehearsal:rehearsal@db/opensocial_delivery_test
+    REDIS_URL: redis://redis:6379
+    S3_ENDPOINT: http://storage:8333
+    S3_BUCKET: rehearsal
+    AWS_ACCESS_KEY_ID: rehearsal
+    AWS_SECRET_ACCESS_KEY: rehearsal-key-for-isolated-test
+    APP_SECRET: isolated-delivery-test-no-production-access
+    PUBLIC_URL: http://localhost:3000
+    BILLING_MODE: local
+    ENABLE_SIMULATED: 'true'
+  volumes:
+    - ../packages:/app/packages:ro
+    - ../apps/worker:/app/apps/worker:ro
+    - ./hosted-delivery.mts:/app/tests/hosted-delivery.mts:ro
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    storage: { condition: service_started }
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: rehearsal
+      POSTGRES_PASSWORD: rehearsal
+      POSTGRES_DB: opensocial_delivery_test
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'rehearsal', '-d', 'opensocial_delivery_test']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    volumes: ['database:/var/lib/postgresql/data']
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  storage:
+    image: chrislusf/seaweedfs:4.31
+    command: ['mini', '-dir=/data']
+    environment:
+      AWS_ACCESS_KEY_ID: rehearsal
+      AWS_SECRET_ACCESS_KEY: rehearsal-key-for-isolated-test
+      S3_BUCKET: rehearsal
+    volumes: ['media:/data']
+  worker:
+    <<: *runner
+    command: ['node', '--import', 'tsx', 'apps/worker/main.ts']
+  probe:
+    <<: *runner
+    entrypoint: ['node', '--import', 'tsx', 'tests/hosted-delivery.mts']
+networks:
+  default:
+    internal: true
+volumes:
+  database:
+  media:

@@ -1,7 +1,7 @@
 # Use together with compose.yaml on the public server.
 x-hosted: &hosted
   PUBLIC_URL: https://${STUDIO_HOST:?informe o dominio do estudio}
-  BILLING_MODE: ${BILLING_MODE:-preview}
+  BILLING_MODE: ${BILLING_MODE:-local}
   ENABLE_SIMULATED: "false"
 services:
   api:

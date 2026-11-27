@@ -7,7 +7,7 @@ export function billingMode(): 'local' | 'preview' | 'test' | 'live' {
   const mode = process.env.BILLING_MODE
   if (mode === 'live') return url.protocol === 'https:' && !local ? 'live' : 'preview'
   if (mode === 'test') return 'test'
-  return local && (!mode || mode === 'local' || mode === 'auto') ? 'local' : 'preview'
+  return mode === 'preview' ? 'preview' : 'local'
 }
 export async function requireSubscription(q: Sql, workspace: string) {
   const mode = billingMode()

@@ -91,7 +91,6 @@ export const scopes = [
   'read',
   'projects',
   'media',
-  'render',
   'accounts',
   'publish',
   'analytics',
@@ -103,6 +102,7 @@ export type Actor = {
   workspaceId: string
   role: string
   grantId?: string
+  grantExpiresAt?: string
   scopes: readonly string[]
   accounts: string[] | null
 }
