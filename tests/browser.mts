@@ -67,27 +67,21 @@ try {
   page.on('pageerror', (e) => jsErrors.push(e.message))
   page.setDefaultTimeout(60000)
   await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 90000 })
-  await page.getByRole('heading', { name: /Edite vídeos/ }).waitFor()
-  const model = page.getByLabel('Modelo para esta edição')
-  await page.getByRole('checkbox', { name: /Claude/ }).check()
-  await model.selectOption('claude')
-  await page.getByRole('checkbox', { name: /Antigravity/ }).check()
-  assert.equal(await model.inputValue(), 'claude')
-  assert.equal(await model.locator('option').count(), 3)
-  await page.getByLabel('Métrica do YouTube').selectOption({ label: 'Minutos assistidos' })
-  assert.match(await page.locator('figure.report:visible').innerText(), /610/)
-  const movie = page.locator('video#filme')
-  assert.equal(
-    await movie.evaluate(async (video: HTMLVideoElement) => {
-      video.muted = true
-      await video.play()
-      video.pause()
-      return Math.round(video.duration)
-    }),
-    8,
-  )
-  await page.getByRole('link', { name: 'Ver assinatura', exact: true }).click()
-  await page.getByRole('heading', { name: 'OpenSocial Estúdio' }).waitFor()
+  await page.getByRole('heading', { name: /Seus vídeos no calendário/ }).waitFor()
+  await page.getByRole('link', { name: 'Baixar o aplicativo' }).click()
+  assert.equal(new URL(page.url()).hash, '#instalacao')
+  const downloadLinks = page.locator('#instalacao .file-link')
+  assert.equal(await downloadLinks.count(), 3)
+  for (const link of await downloadLinks.all()) {
+    assert.match(
+      (await link.getAttribute('href')) || '',
+      /OpenSocial-Downloads\/releases\/download\/.+\.(pkg|deb)$/,
+    )
+  }
+  await page.getByRole('tab', { name: 'Calendário' }).click()
+  await page.getByRole('tabpanel', { name: 'Calendário' }).waitFor()
+  await page.keyboard.press('ArrowRight')
+  await page.getByRole('tabpanel', { name: 'Analytics' }).waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   for (const route of ['privacidade', 'termos', 'exclusao-de-dados', 'contato']) {
