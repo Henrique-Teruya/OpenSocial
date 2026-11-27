@@ -11,6 +11,7 @@ export default {
       }),
     )
     return commercial.concat(
+      [{ source: '/docs', destination: '/docs/index.html' }],
       ['/api/:path*', '/mcp', '/.well-known/:path*', '/health'].map((source) => ({
         source,
         destination: backend + source,

@@ -1,12 +1,11 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plug, Check } from 'lucide-react'
 import logo from '../public/opensocial-ai-dois-picos-barras-120.png'
 import { rpc, type Item } from './client'
 import { Modal, Network } from './components'
 export const aiNames: Record<string, string> = {
-  codex: 'ChatGPT (Codex)',
+  codex: 'ChatGPT',
   claude: 'Claude',
   antigravity: 'Antigravity',
 }
@@ -19,30 +18,33 @@ export function AIConnections({ ws, resumeChat }: { ws: Item; resumeChat: () => 
     queryFn: () => rpc('studio_connections'),
     refetchInterval: 8000,
   })
-  async function link(provider: string, remove = false) {
+  async function link(action: 'connect' | 'disconnect' | 'switch') {
+    setActive(action)
     setError('')
-    setActive(provider)
     try {
-      if (remove) await rpc('studio_disconnect', { provider })
-      else {
-        const { ticket } = await rpc('studio_pair_start', { provider })
-        let response: Response
-        try {
-          response = await fetch('http://127.0.0.1:41731/connect', {
+      const { ticket } = await rpc('studio_pair_start', { provider: 'codex' })
+      try {
+        const response = await fetch(
+          'http://127.0.0.1:41731/' + (action === 'disconnect' ? 'disconnect' : 'connect'),
+          {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ ticket }),
-            signal: AbortSignal.timeout(360000),
             redirect: 'error',
-          })
-        } catch {
-          throw Error(
-            'A ponte local está fechada ou o navegador bloqueou o acesso ao computador. Inicie a ponte de edição no computador e permita a conexão local no navegador.',
-          )
-        }
-        const data = await response.json()
-        if (!response.ok) throw Error(data.message)
+            signal: AbortSignal.timeout(360000),
+            body: JSON.stringify({ ticket, changeAccount: action === 'switch' }),
+          },
+        )
+        const result = await response.json()
+        if (!response.ok) throw Error(result.message)
+        if (result.revoked === false) setError('Confira a revogação em Configurações do ChatGPT.')
+      } catch (e) {
+        if (action !== 'disconnect')
+          throw e instanceof TypeError
+            ? Error('Abra o OpenSocial Desktop e permita a conexão local no navegador.')
+            : e
+        setError('O dispositivo estava offline. Confira o acesso em Configurações do ChatGPT.')
       }
+      if (action === 'disconnect') await rpc('studio_disconnect', { provider: 'codex' })
       await qc.invalidateQueries({ queryKey: ['ai-connections', ws.id] })
     } catch (e) {
       setError((e as Error).message)
@@ -50,6 +52,7 @@ export function AIConnections({ ws, resumeChat }: { ws: Item; resumeChat: () => 
       setActive('')
     }
   }
+  const account = connections.data?.find((a: Item) => a.provider === 'codex')
   return (
     <section className="panel ai-panel" id="ias">
       <div className="section-top">
@@ -58,51 +61,65 @@ export function AIConnections({ ws, resumeChat }: { ws: Item; resumeChat: () => 
           Voltar ao chat
         </button>
       </div>
-      <p>Conecte as contas deste computador para escolher seus modelos no chat.</p>
       <div className="ai-grid">
-        {Object.entries(aiNames).map(([id, name]) => {
-          const account = connections.data?.find((a: Item) => a.provider === id)
-          return (
-            <section className="ai-card" key={id}>
-              <b>{name}</b>
-              <small>
-                {account
-                  ? account.online
-                    ? 'Conectada'
-                    : 'Conectada · ponte offline'
-                  : 'Desconectada'}
-              </small>
-              {account && (
-                <details>
-                  <summary>{account.models.length} modelo(s)</summary>
-                  <ul>
-                    {account.models.map((m: Item) => (
-                      <li key={m.id}>{m.name}</li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-              <button
-                disabled={ws.role !== 'owner' || Boolean(active)}
-                onClick={() => void link(id)}
-              >
-                {account ? <Check size={15} /> : <Plug size={15} />}{' '}
-                {active === id ? 'Aguardando…' : account ? 'Atualizar modelos' : 'Conectar'}
+        <section className="ai-card">
+          <b>ChatGPT</b>
+          <small>
+            {account
+              ? account.online
+                ? 'Conectado'
+                : 'Conectado · dispositivo offline'
+              : 'Usar meu plano no chat'}
+          </small>
+          {account && (
+            <>
+              <small>{account.account_label}</small>
+              <details>
+                <summary>{account.models.length} modelo(s)</summary>
+                <ul>
+                  {account.models.map((m: Item) => (
+                    <li key={m.id}>{m.name}</li>
+                  ))}
+                </ul>
+              </details>
+            </>
+          )}
+          <button
+            type="button"
+            data-oai-siwc-button=""
+            disabled={!!active}
+            onClick={() => void link('connect')}
+          >
+            {account ? 'Atualizar conexão' : 'Continuar com ChatGPT'}
+          </button>
+          {account && (
+            <>
+              <button type="button" disabled={!!active} onClick={() => void link('switch')}>
+                Trocar conta
               </button>
-              {account && (
-                <button
-                  className="text-button"
-                  disabled={ws.role !== 'owner' || Boolean(active)}
-                  onClick={() => void link(id, true)}
-                >
-                  Desconectar
-                </button>
-              )}
-            </section>
-          )
-        })}
+              <button type="button" disabled={!!active} onClick={() => void link('disconnect')}>
+                Desconectar
+              </button>
+              <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+                Uso do plano ChatGPT
+              </a>
+            </>
+          )}
+        </section>
+        {['Claude Code', 'Antigravity'].map((name) => (
+          <section key={name} className="ai-card">
+            <b>{name}</b>
+            <small>Use sua assinatura no agente oficial.</small>
+            <p>
+              Configure o servidor MCP local com o comando <code>opensocial mcp</code>.
+            </p>
+            <a href="/docs/pt-BR/agents.html" target="_blank" rel="noreferrer">
+              Ver instruções
+            </a>
+          </section>
+        ))}
       </div>
-      {active && <p role="status">Conclua o login do provedor se uma janela for aberta.</p>}
+      {active && <p role="status">Conclua a autorização no navegador.</p>}
       {(error || connections.error) && (
         <p className="error" role="alert">
           {error || connections.error?.message}
@@ -160,24 +177,21 @@ export const networkSetup: Record<
   instagram: {
     name: 'Instagram',
     login: 'Instagram',
-    detail: 'Entre com uma conta de criador ou empresa.',
+    detail: 'Compartilhe uma conta profissional do Instagram.',
     steps: [
       {
-        text: 'Entre na Meta com o Facebook e conclua seu cadastro de desenvolvedor, se solicitado. Em Meus aplicativos, clique em Criar aplicativo. No fluxo por tipo, escolha Outro → Empresa e dê o nome OpenSocial.',
-        links: [
-          ['Cadastro de desenvolvedor', 'https://developers.facebook.com/async/registration'],
-          ['Meus aplicativos da Meta', 'https://developers.facebook.com/apps/'],
-        ],
+        text: 'Na Meta, abra um aplicativo empresarial com o caso de uso Gerenciar mensagens e conteúdo no Instagram.',
+        links: [['Meus aplicativos da Meta', 'https://developers.facebook.com/apps/']],
       },
       {
-        text: 'Adicione o produto Instagram e abra Configuração da API com login do Instagram. Para testar, adicione sua conta profissional de criador ou empresa e aceite o convite se solicitado.',
+        text: 'Em Configuração da API com Login Unificado, selecione uma configuração que permita publicar conteúdo. Registre o endereço de retorno e copie o ID da configuração.',
       },
       {
-        text: 'Em Configurar login empresarial do Instagram, cole o endereço de retorno no campo Redirect URL. Copie o Instagram App ID e o Instagram App Secret da área do Instagram para os campos abaixo.',
+        text: 'Informe o ID e o segredo do aplicativo da Meta. Após salvar, abra Contas e escolha seu perfil de Criador ou Empresa no portfólio que administra a conta.',
         links: [
           [
             'Guia da Meta',
-            'https://developers.facebook.com/documentation/instagram-platform/create-an-instagram-app',
+            'https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started',
           ],
         ],
       },
@@ -207,7 +221,13 @@ export const networkSetup: Record<
         links: [['Login Kit para Web', 'https://developers.tiktok.com/docs/en/login-kit-web']],
       },
       {
-        text: 'Em Credentials, copie a Client key e o Client secret do mesmo ambiente para os campos abaixo. Para abrir o login ao público, envie o aplicativo de produção para revisão. O OpenSocial conecta o perfil do TikTok.',
+        text: 'Em Credentials, copie a Client key e o Client secret do mesmo ambiente para os campos abaixo. Para habilitar publicação, o aplicativo precisa da Content Posting API com Direct Post e da permissão video.publish. Autorize a publicação em Contas depois de liberar a permissão.',
+        links: [
+          [
+            'Content Posting API',
+            'https://developers.tiktok.com/docs/en/content-posting-api-get-started',
+          ],
+        ],
       },
     ],
   },
@@ -216,6 +236,7 @@ export function SocialAppSettings({ ws, done }: { ws: Item; done: (s: string) =>
   const [setup, setSetup] = useState<Item | null>(null),
     [clientId, setClientId] = useState(''),
     [secret, setSecret] = useState(''),
+    [configId, setConfigId] = useState(''),
     [busy, setBusy] = useState(false),
     [failure, setFailure] = useState(''),
     [copied, setCopied] = useState(false)
@@ -229,7 +250,10 @@ export function SocialAppSettings({ ws, done }: { ws: Item; done: (s: string) =>
       <a href={logo.src} download="OpenSocial-AI-120.png">
         Baixar logo em PNG (120 × 120)
       </a>
-      <p>Ative as redes uma vez para que todos neste workspace entrem com suas próprias contas.</p>
+      <p>
+        Configuração avançada para usar seu próprio aplicativo de desenvolvedor. A conexão oficial
+        fica em Contas.
+      </p>
       {ws.platforms
         .filter((p: Item) => networkSetup[p.platform])
         .map((p: Item) => (
@@ -246,6 +270,7 @@ export function SocialAppSettings({ ws, done }: { ws: Item; done: (s: string) =>
               onClick={() => {
                 setClientId('')
                 setSecret('')
+                setConfigId('')
                 setFailure('')
                 setCopied(false)
                 setSetup(p)
@@ -317,6 +342,8 @@ export function SocialAppSettings({ ws, done }: { ws: Item; done: (s: string) =>
                   platform: setup.platform,
                   clientId,
                   clientSecret: secret,
+                  configId:
+                    setup.platform === 'instagram' ? configId.trim() || undefined : undefined,
                 })
                 done('Aplicativo configurado.')
                 setSecret('')
@@ -329,7 +356,11 @@ export function SocialAppSettings({ ws, done }: { ws: Item; done: (s: string) =>
             }}
           >
             <label>
-              {setup.platform === 'tiktok' ? 'Client key' : 'ID do cliente'}
+              {setup.platform === 'tiktok'
+                ? 'Client key'
+                : setup.platform === 'instagram'
+                  ? 'ID do aplicativo da Meta'
+                  : 'ID do cliente'}
               <input
                 autoComplete="off"
                 required
@@ -338,7 +369,9 @@ export function SocialAppSettings({ ws, done }: { ws: Item; done: (s: string) =>
               />
             </label>
             <label>
-              Segredo do cliente
+              {setup.platform === 'instagram'
+                ? 'Segredo do aplicativo da Meta'
+                : 'Segredo do cliente'}
               <input
                 type="password"
                 autoComplete="new-password"
@@ -347,6 +380,22 @@ export function SocialAppSettings({ ws, done }: { ws: Item; done: (s: string) =>
                 onChange={(e) => setSecret(e.target.value)}
               />
             </label>
+            {setup.platform === 'instagram' && (
+              <label>
+                ID da configuração do Login Unificado
+                <input
+                  inputMode="numeric"
+                  pattern="[0-9]+"
+                  autoComplete="off"
+                  value={configId}
+                  onChange={(e) => setConfigId(e.target.value)}
+                />
+                <small>
+                  Preencha para apps com Login Unificado. No login antigo, deixe em branco e use as
+                  credenciais do app do Instagram.
+                </small>
+              </label>
+            )}
             <footer>
               <button disabled={busy} className="primary">
                 Salvar configuração

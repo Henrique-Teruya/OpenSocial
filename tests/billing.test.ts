@@ -11,7 +11,7 @@ test('o checkout isola estúdios, valida o preço e concilia notificações repe
   process.env.APP_SECRET = randomBytes(32).toString('hex')
   process.env.PUBLIC_URL = 'https://opensocial.example.test'
   process.env.BILLING_MODE = 'local'
-  assert.equal(billingMode(), 'preview')
+  assert.equal(billingMode(), 'local')
   process.env.BILLING_MODE = 'test'
   process.env.STRIPE_SECRET_KEY = 'sk_test_fixture'
   process.env.STRIPE_WEBHOOK_SECRET = 'whsec_fixture'

@@ -19,4 +19,4 @@ Cada tarefa termina quando o comportamento passa pelo ponto de entrada normal, s
 
 Para a primeira entrega pública, YouTube pode ser anunciado separadamente quando estiver homologado. Instagram fica condicionado ao acesso obtido. A oferta de um conector é distinta da autorização de cada instalação para publicar em produção.
 
-O percurso de edição inclui conexão de IA por provedor, seleção de modelo, upload multimídia, composição com Markdown, execução local e devolução da mídia versionada. A biblioteca aceita as mídias novas junto aos vídeos anteriores à migração.
+O lançamento desktop inclui o comando opensocial no terminal. Os testes de instalação verificam a fila em segundo plano, a revisão de atrasos, o uso das skills e do manual offline e a conexão com o servidor escolhido.

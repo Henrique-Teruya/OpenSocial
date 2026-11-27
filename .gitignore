@@ -11,3 +11,6 @@ apps/site/.openai/
 *.tsbuildinfo
 test-results/
 apps/web/public/comercial/
+
+apps/web/public/docs/
+apps/web/public/llms.txt

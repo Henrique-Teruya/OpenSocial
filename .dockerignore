@@ -1,11 +1,21 @@
 node_modules
 **/.next
 .data
-.env
-.git
+**/.env
+**/.env.*
+**/.git
+**/.aws
+**/.openai
+**/.codex
+**/.vercel
 *.tsbuildinfo
 test-results
 
-apps/site/.git
 apps/site/dist
 apps/web/public/comercial
+
+apps/web/public/docs
+apps/web/public/llms.txt
+
+desktop/target
+desktop/dist

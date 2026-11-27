@@ -1,5 +1,6 @@
+import { buildManual } from './manual-site.mjs'
 import { landing } from './home.mjs'
-import { cp, mkdir, writeFile } from 'node:fs/promises'
+import { cp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -9,7 +10,6 @@ const out = resolve(here, hosted ? 'dist' : '../web/public/comercial')
 const base = hosted ? '/' : '/comercial/'
 const home = hosted ? '/' : '/conhecer'
 const mail = 'seele7thys@gmail.com'
-const interest = 'mailto:' + mail + '?subject=Tenho%20interesse%20no%20OpenSocial'
 const app = hosted ? process.env.STUDIO_PUBLIC_URL || '' : '/estudio'
 if (hosted && app && new URL(app).protocol !== 'https:')
   throw Error('Use HTTPS no endereço do estúdio.')
@@ -34,10 +34,10 @@ const header =
   home +
   '#estudio">Recursos</a><a href="' +
   home +
-  '#assinatura">Assinatura</a><a class="nav-action" href="' +
-  (app || pageLink('contato')) +
+  '#agentes">Agentes</a><a href="/docs/pt-BR/index.html">Manual</a><a class="nav-action" href="' +
+  (app || home + '#instalacao') +
   '">' +
-  (app ? 'Entrar no estúdio' : 'Fale com a equipe') +
+  (app ? 'Entrar no estúdio' : 'Baixar') +
   '</a></nav></div></header>'
 const footer =
   '<footer><div class="bound foot"><div><a class="brand" href="' +
@@ -53,19 +53,19 @@ const legal = {
   termos: [
     [
       'O serviço',
-      'O OpenSocial é um estúdio editorial operado pela Seele 7th. Cada assinatura dá acesso a um espaço de trabalho para organizar mídias, preparar edições e acompanhar publicações. Os recursos de cada rede dependem das permissões concedidas por você e da disponibilidade do provedor.',
+      'O OpenSocial permite organizar vídeos prontos, agendar publicações e consultar resultados na sua instalação. Os recursos de cada rede dependem das permissões concedidas por você e da disponibilidade do provedor.',
     ],
     [
-      'Assinatura e cancelamento',
-      'O plano custa R$ 100,00 por estúdio por mês, com renovação mensal. O pagamento ocorre na Stripe. Confira o valor antes de confirmar. O titular pode gerenciar o pagamento e solicitar o cancelamento em Assinatura. O portal informa a data de encerramento. Pedidos de reembolso ou arrependimento podem ser enviados por e-mail. Os direitos previstos na legislação aplicável são preservados.',
+      'Instalação e licença',
+      'O aplicativo desktop, o CLI e o servidor próprio estão disponíveis sob a licença GNU AGPL versão 3. A hospedagem gerenciada está em planejamento.',
     ],
     [
       'Conteúdo e autorizações',
-      'Você mantém os direitos sobre os seus materiais e deve ter autorização para editar e publicar imagens, música e voz. Escolha os canais, revise o conteúdo e conceda aos membros e agentes apenas as permissões necessárias. Ao usar a integração com o YouTube, você concorda também com os <a href="https://www.youtube.com/t/terms">Termos de Serviço do YouTube</a>.',
+      'Você mantém os direitos sobre os seus materiais e deve ter autorização para publicar os vídeos, as imagens e a música incluídos nos seus materiais. Escolha os canais, revise o conteúdo e conceda aos membros e agentes apenas as permissões necessárias. Ao usar a integração com o YouTube, você concorda também com os <a href="https://www.youtube.com/t/terms">Termos de Serviço do YouTube</a>.',
     ],
     [
       'Atendimento',
-      'Dúvidas sobre cobrança, uso do estúdio ou tratamento de dados podem ser enviadas a ' +
+      'Dúvidas sobre instalação, uso do estúdio ou tratamento de dados podem ser enviadas a ' +
         emailLink +
         '. Consulte a ' +
         privacy +
@@ -75,7 +75,7 @@ const legal = {
   privacidade: [
     [
       'Quem trata os dados',
-      'A Seele 7th opera o OpenSocial. Para consultar, corrigir ou pedir a exclusão de dados, escreva para ' +
+      'A Seele 7th mantém o OpenSocial e opera a autorização oficial quando disponível. O titular administra os dados da instalação local ou em servidor próprio. Para consultar, corrigir ou pedir a exclusão de dados, escreva para ' +
         emailLink +
         '.',
     ],
@@ -84,12 +84,20 @@ const legal = {
       'Usamos nome, e-mail, identificadores de sessão e permissões para autenticar você e limitar o acesso ao estúdio. Armazenamos os arquivos, conversas, instruções, projetos e registros de operações necessários para executar seus pedidos. Cookies mantêm a sessão. O navegador guarda preferências de tema e de estúdio.',
     ],
     [
-      'Redes sociais',
+      'YouTube',
       'O OpenSocial usa os serviços de API do YouTube. Com a sua autorização, recebe identificador e nome do canal, permissões, credenciais de acesso, dados dos vídeos gerenciados e métricas autorizadas. Usamos esses dados para identificar o destino, enviar conteúdo solicitado e mostrar resultados a membros autorizados. Os tokens ficam criptografados. Os dados de cada estúdio são separados pelo controle de acesso. Consulte a <a href="https://policies.google.com/privacy">Política de Privacidade do Google</a>.',
     ],
     [
-      'IA, cobrança e prestadores',
-      'Os materiais e as instruções necessários à edição são processados pela ponte e pelo provedor de IA que você selecionar. As redes recebem o conteúdo que você decide publicar. A Stripe processa o pagamento e os dados de cartão em seu próprio checkout. O OpenSocial usa identificadores de cliente e assinatura, situação da cobrança e vigência para liberar o estúdio. Prestadores de hospedagem processam os dados necessários ao funcionamento do serviço.',
+      'Instagram',
+      'Ao autorizar uma conta profissional, você permite ao estúdio identificar o perfil, enviar os Reels confirmados e consultar as métricas disponíveis conforme as permissões concedidas à integração.',
+    ],
+    [
+      'TikTok',
+      'Ao conectar o TikTok, você permite que o OpenSocial receba o identificador do perfil, nome, avatar, permissões e credenciais de acesso. Se você autorizar publicação, consultamos as opções da sua conta e enviamos ao TikTok o vídeo e os dados da publicação que você confirmou. Consultamos o processamento e o resultado para exibir o estado no estúdio. As credenciais ficam criptografadas e são removidas do estúdio quando você desconecta a conta. Você também pode revogar a permissão nas configurações do TikTok.',
+    ],
+    [
+      'IA e conexões',
+      'A instalação guarda a biblioteca, o calendário e as métricas. O provedor de IA recebe os pedidos e o contexto que a conversa exige. Clientes externos como Codex, Claude Code e Antigravity usam a autorização concedida ao agente no estúdio. O titular pode restringir as contas e ações permitidas nas configurações de integrações. Ao escolher a autorização oficial de uma rede, o serviço de autorização do OpenSocial processa as credenciais para permitir a conexão e a renovação do acesso. Os arquivos de vídeo são enviados pela instalação escolhida.',
     ],
     [
       'Retenção e controle',
@@ -105,13 +113,13 @@ const legal = {
     ],
     [
       'Excluir dados ou o estúdio',
-      'Envie seu pedido do e-mail cadastrado para ' +
+      'Para dados em uma instalação própria, procure o titular dessa instalação. Para dados tratados pelo serviço oficial, envie seu pedido do e-mail cadastrado para ' +
         emailLink +
-        ' com o assunto “Exclusão de dados”. Indique o estúdio, a rede ou os dados que deseja excluir. A equipe verificará a titularidade, informará o andamento e confirmará a conclusão pelo mesmo canal. Nunca envie sua senha nem dados de cartão.',
+        ' com o assunto “Exclusão de dados”. Indique o estúdio, a rede ou os dados que deseja excluir. A equipe verificará a titularidade, informará o andamento e confirmará a conclusão pelo mesmo canal. Preserve suas senhas e chaves de acesso.',
     ],
     [
       'Gerenciar o acesso no provedor',
-      'Para o YouTube, você também pode remover o acesso do OpenSocial nas <a href="https://myaccount.google.com/connections">conexões da Conta Google</a>. Para questões de cobrança ou registros sujeitos a guarda obrigatória, a equipe explica o que se aplica ao seu pedido.',
+      'Para o YouTube, você também pode remover o acesso do OpenSocial nas <a href="https://myaccount.google.com/connections">conexões da Conta Google</a>. Para Instagram e TikTok, gerencie o acesso nas configurações de aplicativos autorizados da respectiva rede.',
     ],
   ],
   contato: [
@@ -122,10 +130,10 @@ const legal = {
         '.',
     ],
     [
-      'Acesso e assinatura',
-      'Para conhecer o plano mensal ou solicitar acesso durante o lançamento, <a href="' +
-        interest +
-        '">envie uma mensagem de interesse</a>. Informe o nome do seu estúdio. O envio da mensagem é gratuito.',
+      'Instalação e suporte',
+      'Encontre os <a href="' +
+        home +
+        '#instalacao">instaladores de teste</a> e o <a href="/docs/pt-BR/start.html">guia de primeiros passos</a>. Ao escrever sobre uma falha, informe a versão, o sistema, a etapa em que ocorreu e a mensagem exibida.',
     ],
     [
       'Suporte e privacidade',
@@ -135,10 +143,23 @@ const legal = {
     ],
   ],
 }
+await rm(resolve(out, 'assets'), { recursive: true, force: true })
 await mkdir(resolve(out, 'assets'), { recursive: true })
-await cp(resolve(here, 'assets'), resolve(out, 'assets'), { recursive: true })
+for (const file of [
+  'body.woff2',
+  'bold.woff2',
+  'entre-picos-capa.webp',
+  'entre-picos.mp4',
+  'opensocial.png',
+  'LICENSE-Barlow.txt',
+  'LICENSE-DM-Sans.txt',
+]) {
+  await cp(resolve(here, 'assets', file), resolve(out, 'assets', file))
+}
+await cp(resolve(here, 'views.js'), resolve(out, 'assets/views.js'))
 await cp(resolve(here, 'site.css'), resolve(out, 'assets/site.css'))
 await cp(resolve(here, 'design-tokens.css'), resolve(out, 'assets/design-tokens.css'))
+if (hosted) await cp(resolve(here, 'verification'), out, { recursive: true })
 function layout(title, desc, body) {
   return (
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f4f5f7"><title>' +
@@ -163,9 +184,9 @@ function layout(title, desc, body) {
 await writeFile(
   resolve(out, 'index.html'),
   layout(
-    'OpenSocial · Estúdio de criação com IA',
-    'Edite vídeos com sua IA, planeje suas postagens e acompanhe os insights em um só estúdio. Conheça o OpenSocial da Seele 7th.',
-    landing({ base, app, interest }),
+    'OpenSocial Desktop · Agendamento de vídeos com IA',
+    'Baixe o OpenSocial para macOS ou Linux. Organize vídeos prontos, agende com sua IA e acompanhe resultados no aplicativo ou pelo terminal.',
+    landing(base),
   ),
 )
 for (const [key, title] of pages) {
@@ -182,3 +203,5 @@ for (const [key, title] of pages) {
     layout(title + ' · OpenSocial', title + ' do estúdio OpenSocial da Seele 7th.', content),
   )
 }
+
+await buildManual(hosted ? out : resolve(out, '..'), !hosted)

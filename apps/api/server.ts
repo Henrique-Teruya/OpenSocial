@@ -7,12 +7,14 @@ import { Fault, hash, one, origin, validSignature, previewUrl } from '../../pack
 import { results } from '../../packages/core/results.ts'
 import { operations, execute } from '../../packages/core/operations.ts'
 import { mcpServer } from '../../packages/core/mcp.ts'
-import { ingest, openMedia } from '../../packages/storage/index.ts'
+import { deleteObject, ingest, openMedia } from '../../packages/storage/index.ts'
 import { authentication, principal } from './auth.ts'
 import { addStudio } from './studio.ts'
 import { addBilling } from './billing.ts'
 import { requireSubscription } from '../../packages/core/subscriptions.ts'
+import { addSocialBroker } from './social-broker.ts'
 import { addOAuth } from './oauth.ts'
+import { installationInfo } from '../../packages/core/diagnostics.ts'
 
 export function api(db: Database) {
   const app = Fastify({
@@ -51,10 +53,14 @@ export function api(db: Database) {
       throw new Fault('origin', 'Origem não autorizada.', 403)
   })
   app.setErrorHandler((err: any, req, reply) => {
+    const operation = (req.params as { name?: unknown })?.name
+    const context =
+      typeof operation === 'string' && Object.hasOwn(operations, operation) ? { operation } : {}
     if (err instanceof ZodError)
       return reply.code(400).send({
         code: 'invalid_input',
         message: err.issues.map((x) => x.path.join('.') + ' ' + x.message).join(' · '),
+        ...context,
       })
     if (err instanceof Fault) {
       if (err.status === 401)
@@ -65,6 +71,7 @@ export function api(db: Database) {
       return reply.code(err.status).send({
         code: err.code,
         message: err.message,
+        ...context,
         ...(err.code === 'action_required' ? { url: origin() + '/?view=settings' } : {}),
       })
     }
@@ -79,6 +86,7 @@ export function api(db: Database) {
     await db.query('SELECT 1')
     return { status: 'ok' }
   })
+  app.get('/api/v1/info', async () => installationInfo())
   app.addContentTypeParser('application/octet-stream', (req, payload, done) => done(null, payload))
   app.addContentTypeParser(
     'application/x-www-form-urlencoded',
@@ -108,7 +116,7 @@ export function api(db: Database) {
   })
   app.get('/api/v1/openapi.json', async () => ({
     openapi: '3.1.0',
-    info: { title: 'OpenSocial', version: '1.0.0' },
+    info: { title: 'OpenSocial', version: installationInfo().apiVersion },
     components: {
       securitySchemes: {
         agent: { type: 'http', scheme: 'bearer' },
@@ -190,21 +198,24 @@ export function api(db: Database) {
     await requireSubscription(db, owner.workspace_id)
     const asset = await one(
       db,
-      "UPDATE media SET status='uploading' WHERE id=$1 AND ticket=$2 AND expires_at>now() AND status='upload_pending' AND (media.uploaded_by IS NULL OR EXISTS(SELECT 1 FROM members m WHERE m.user_id=media.uploaded_by AND m.workspace_id=media.workspace_id AND m.role IN ('editor','owner'))) AND (upload_grant IS NULL OR EXISTS(SELECT 1 FROM grants g WHERE g.id=media.upload_grant AND NOT g.revoked AND g.expires_at>now() AND 'media'=ANY(g.scopes))) RETURNING *",
+      "UPDATE media SET status='uploading',expires_at=CASE WHEN expected_sha256 IS NOT NULL THEN now()+interval '6 minutes' ELSE expires_at END WHERE id=$1 AND ticket=$2 AND expires_at>now() AND status='upload_pending' AND (media.uploaded_by IS NULL OR EXISTS(SELECT 1 FROM members m WHERE m.user_id=media.uploaded_by AND m.workspace_id=media.workspace_id AND m.role IN ('editor','owner'))) AND (upload_grant IS NULL OR EXISTS(SELECT 1 FROM effective_grants g WHERE g.id=media.upload_grant AND g.active AND 'media'=ANY(g.scopes))) RETURNING *",
       [id, hash(ticket)],
     )
+    let stored = false
     try {
-      const metadata = await ingest(req.body, asset.object_key, asset.name)
+      const metadata = await ingest(req.body, asset.object_key, asset.name, asset.expected_sha256)
+      stored = true
       return await one(
         db,
-        "UPDATE media SET metadata=$2,status='ready',ticket=null WHERE id=$1 AND status='uploading' RETURNING id,name,status,metadata",
-        [id, JSON.stringify(metadata)],
+        "UPDATE media SET metadata=$2,status='ready',ticket=null WHERE id=$1 AND status='uploading' AND ticket=$3 RETURNING id,name,status,metadata",
+        [id, JSON.stringify(metadata), hash(ticket)],
       )
     } catch (e) {
-      await db.query(
-        "UPDATE media SET status='upload_pending' WHERE id=$1 AND status='uploading'",
-        [id],
+      const restored = await db.query(
+        "UPDATE media SET status='upload_pending' WHERE id=$1 AND status='uploading' AND ticket=$2 RETURNING id",
+        [id, hash(ticket)],
       )
+      if (stored && !restored.length) await deleteObject(asset.object_key)
       throw e
     }
   })
@@ -257,6 +268,7 @@ export function api(db: Database) {
   })
   addStudio(app, db, auth)
   addBilling(app, db, auth)
+  addSocialBroker(app, db)
   addOAuth(app, db, auth)
   return app
 }

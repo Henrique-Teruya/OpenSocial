@@ -64,13 +64,25 @@ export async function database(url?: string, path?: string): Promise<Database> {
       '005-studio.sql',
       '006-connections.sql',
       '007-billing.sql',
-    ].map((name) => readFile(new URL(name, import.meta.url), 'utf8')),
+      '008-social-handles.sql',
+      '009-publication-batches.sql',
+      '010-delivery.sql',
+      '011-connection-access.sql',
+      '012-analytics-followers.sql',
+      '013-chat.sql',
+      '014-scheduling.sql',
+      '015-provider-delivery.sql',
+    ]
+      .sort()
+      .map(async (name) => ({
+        version: Number(name.slice(0, 3)),
+        sql: await readFile(new URL(name, import.meta.url), 'utf8'),
+      })),
   )
   await db.tx(async (q) => {
     await q.query('SELECT pg_advisory_xact_lock(145261)')
     await q.query('CREATE TABLE IF NOT EXISTS schema_versions (version integer primary key)')
-    for (const [i, migration] of scripts.entries()) {
-      const version = i + 1
+    for (const { version, sql: migration } of scripts) {
       if ((await q.query('SELECT version FROM schema_versions WHERE version=$1', [version])).length)
         continue
       for (const sql of migration

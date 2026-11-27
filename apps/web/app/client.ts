@@ -42,6 +42,10 @@ export const statusNames: Record<string, string> = {
   connected: 'Conectada',
   disconnected: 'Desconectada',
   reconnect: 'Reconectar',
+  planned: 'Planejada',
+  awaiting_owner: 'Aguardando aprovação',
+  blocked: 'Bloqueada',
+  declined: 'Recusada',
 }
 export const networks: Record<string, string> = {
   youtube: 'YouTube',
@@ -49,6 +53,11 @@ export const networks: Record<string, string> = {
   simulated: 'Simulação',
   tiktok: 'TikTok',
   x: 'X',
+}
+export function accountLabel(name: string, handle?: string) {
+  return handle && handle.slice(1).toLowerCase() !== name.toLowerCase()
+    ? `${name} (${handle})`
+    : name
 }
 export const dateLabel = (s: string, zone?: string) =>
   new Date(s).toLocaleString('pt-BR', {

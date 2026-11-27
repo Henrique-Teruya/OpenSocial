@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { Fault, getSecret, origin, unseal } from './config.ts'
-import { provider } from './edit-tools.ts'
+export const provider = z.enum(['codex', 'claude', 'antigravity'])
 export const modelList = z
   .array(
     z.object({
@@ -16,7 +16,7 @@ export const modelList = z
   .min(1)
   .max(200)
 export const pairShape = z.object({
-  provider,
+  provider: z.literal('codex'),
   workspace: z.string(),
   user: z.string(),
   until: z.number(),

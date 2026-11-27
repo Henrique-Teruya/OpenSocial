@@ -1,33 +1,25 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
-import { realpath, stat } from 'node:fs/promises'
-import { createReadStream } from 'node:fs'
-import { basename, relative, resolve, isAbsolute, sep } from 'node:path'
+import { basename } from 'node:path'
+import { readManual, findManual, language } from '../../packages/core/manual.ts'
 import { mcpServer } from '../../packages/core/mcp.ts'
 import { Fault } from '../../packages/core/config.ts'
-const base = new URL(process.env.OPENSOCIAL_URL || 'http://localhost:3000')
-if (!['localhost', '127.0.0.1', '[::1]'].includes(base.hostname) && base.protocol !== 'https:')
-  throw Error('Use HTTPS para instalações remotas.')
-const credential = process.env.OPENSOCIAL_TOKEN
-if (!credential) throw Error('Configure OPENSOCIAL_TOKEN com a delegação do workspace.')
-async function call(name: string, args: Record<string, unknown>, key?: string) {
-  const r = await fetch(new URL('/api/v1/operations/' + name, base), {
-    method: 'POST',
-    redirect: 'error',
-    headers: {
-      'content-type': 'application/json',
-      authorization: 'Bearer ' + credential,
-      ...(key ? { 'idempotency-key': key } : {}),
-    },
-    body: JSON.stringify(args),
-  })
-  const data = await r.json()
-  if (!r.ok) throw new Fault(data.code || 'http_error', data.message || 'Falha na API.', r.status)
-  return data
-}
-const server = mcpServer(call)
-if (process.env.OPENSOCIAL_MEDIA_ROOT) {
-  const root = await realpath(process.env.OPENSOCIAL_MEDIA_ROOT)
+import { batchManifest } from '../../packages/core/publication-input.ts'
+import { results } from '../../packages/core/results.ts'
+import { mediaFile, StudioClient, studioOrigin } from '../cli/client.ts'
+import { readCredential } from '../cli/vault.ts'
+import { ensureUpload, prepareManifest } from '../cli/batch.ts'
+
+const origin = studioOrigin()
+const client = async () => new StudioClient(origin, await readCredential(origin))
+const server = mcpServer(async (name, args, key) => {
+  if (name === 'docs_read') return readManual(language.parse(args.lang), String(args.id))
+  if (name === 'docs_search')
+    return findManual(language.parse(args.lang), String(args.query), Number(args.limit))
+  return (await client()).call(name, args, key)
+})
+const mediaRoot = process.env.OPENSOCIAL_MEDIA_ROOT
+if (mediaRoot) {
   server.registerTool(
     'media_upload_file',
     {
@@ -40,42 +32,106 @@ if (process.env.OPENSOCIAL_MEDIA_ROOT) {
     },
     async (i) => {
       try {
-        const path = await realpath(resolve(root, i.path)),
-          child = relative(root, path)
-        if (
-          child === '..' ||
-          child.startsWith('..' + sep) ||
-          isAbsolute(child) ||
-          !(await stat(path)).isFile()
-        )
-          throw Error('Arquivo fora da pasta autorizada.')
-        const upload = await call(
+        const path = await mediaFile(mediaRoot, i.path)
+        const api = await client()
+        const upload = await api.call(
           'media_begin',
           { name: basename(path), projectId: i.projectId },
           i.requestKey,
         )
         let result
         try {
-          result = await call('media_preview', { id: upload.id })
-        } catch {
-          const url = new URL(upload.uploadUrl)
-          if (url.origin !== base.origin)
-            throw Error('Origem de upload diferente da instalação configurada.')
-          const r = await fetch(url, {
-            method: 'PUT',
-            headers: { 'content-type': 'application/octet-stream' },
-            body: createReadStream(path),
-            duplex: 'half',
-            redirect: 'error',
-          } as any)
-          if (!r.ok) throw Error('O upload falhou (' + r.status + ').')
-          result = await r.json()
+          result = await api.call('media_preview', { id: upload.id })
+        } catch (error) {
+          if (!(error instanceof Fault) || error.code !== 'not_found') throw error
+          result = await api.upload(upload.uploadUrl, upload.id, path)
         }
         return { content: [{ type: 'text', text: JSON.stringify(result) }] }
-      } catch (e) {
+      } catch (error) {
+        const issue =
+          error instanceof Fault
+            ? { code: error.code, message: error.message }
+            : { code: 'file_unavailable', message: 'Confira o arquivo e a pasta autorizada.' }
         return {
           isError: true,
-          content: [{ type: 'text', text: e instanceof Error ? e.message : 'Falha no upload.' }],
+          content: [
+            { type: 'text', text: JSON.stringify({ ...issue, operation: 'media_upload_file' }) },
+          ],
+        }
+      }
+    },
+  )
+  server.registerTool(
+    'batches_plan_file',
+    {
+      description:
+        'Pré-validar um manifesto JSON e seus vídeos na pasta autorizada, sem criar rascunhos.',
+      inputSchema: { path: z.string() },
+      annotations: { readOnlyHint: true },
+      outputSchema: { manifest: batchManifest, plan: results.batches_plan },
+    },
+    async ({ path }) => {
+      try {
+        const api = await client()
+        const info = await api.json('/api/v1/info')
+        const { manifest } = await prepareManifest(
+          await mediaFile(mediaRoot, path),
+          mediaRoot,
+          info.maxUploadBytes,
+        )
+        const plan = await api.call('batches_plan', { manifest })
+        return {
+          content: [{ type: 'text', text: JSON.stringify({ manifest, plan }) }],
+          structuredContent: { manifest, plan },
+        }
+      } catch (error) {
+        const issue =
+          error instanceof Fault
+            ? { code: error.code, message: error.message }
+            : { code: 'invalid_manifest', message: 'Confira o manifesto e a pasta autorizada.' }
+        return {
+          isError: true,
+          content: [
+            { type: 'text', text: JSON.stringify({ ...issue, operation: 'batches_plan_file' }) },
+          ],
+        }
+      }
+    },
+  )
+  server.registerTool(
+    'batches_upload_file',
+    {
+      description:
+        'Enviar o vídeo de um item já registrado, usando o mesmo ID após uma interrupção.',
+      inputSchema: { path: z.string(), batchId: z.uuid(), itemId: z.string().min(1).max(128) },
+      annotations: { idempotentHint: true },
+      outputSchema: { mediaId: z.string().nullable(), state: z.literal('ready') },
+    },
+    async ({ path, batchId, itemId }) => {
+      try {
+        const result = await ensureUpload(
+          await client(),
+          batchId,
+          itemId,
+          await mediaFile(mediaRoot, path),
+        )
+        return {
+          content: [{ type: 'text', text: JSON.stringify(result) }],
+          structuredContent: result,
+        }
+      } catch (error) {
+        const issue =
+          error instanceof Fault
+            ? { code: error.code, message: error.message }
+            : { code: 'file_unavailable', message: 'Confira o arquivo e a pasta autorizada.' }
+        return {
+          isError: true,
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({ ...issue, operation: 'batches_upload_file', itemId }),
+            },
+          ],
         }
       }
     },

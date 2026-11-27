@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>OpenSocial · Instalação</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <img src="icon.png" alt="" width="46" height="46" />
+      <h1>Abrir OpenSocial</h1>
+      <form>
+        <fieldset>
+          <legend>Onde estão suas publicações?</legend>
+          <label><input type="radio" name="mode" value="local" checked /> Neste computador</label>
+          <label><input type="radio" name="mode" value="remote" /> Em um servidor próprio</label>
+          <input
+            id="url"
+            type="url"
+            aria-label="Endereço HTTPS do servidor"
+            placeholder="https://seu-servidor.com"
+            hidden
+          />
+        </fieldset>
+        <label class="login"
+          ><input id="auto" type="checkbox" /> Iniciar o serviço ao entrar no sistema</label
+        >
+        <p id="status" role="status">Consultando o serviço…</p>
+        <button id="open" type="submit">Abrir</button>
+      </form>
+    </main>
+    <script src="settings.js"></script>
+  </body>
+</html>

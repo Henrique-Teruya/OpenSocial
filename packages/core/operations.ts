@@ -9,6 +9,9 @@ import './ops/accounts.ts'
 import './ops/media.ts'
 import './ops/chats.ts'
 import './ops/publications.ts'
+import './ops/batches.ts'
+import './ops/delivery.ts'
+import './ops/manual.ts'
 import './ops/analytics.ts'
 export { operations, logState } from './catalog.ts'
 export { grant } from './ops/workspace.ts'
@@ -21,7 +24,7 @@ export async function execute(
 ) {
   const op = Object.hasOwn(operations, name) ? operations[name] : undefined
   if (!op) throw new Fault('not_found', 'Operação desconhecida.', 404)
-  allow(a, op.scope)
+  if (name !== 'agents_connection') allow(a, op.scope)
   const input = op.schema.parse(args)
   if (op.write && (!key || key.length > 160))
     throw new Fault(
@@ -38,12 +41,17 @@ export async function execute(
     if (a.grantId) {
       const g = await one(
         q,
-        'SELECT scopes,accounts FROM grants WHERE id=$1 AND workspace_id=$2 AND user_id=$3 AND NOT revoked AND expires_at>now() FOR SHARE',
+        'SELECT scopes,accounts,expires_at FROM effective_grants WHERE id=$1 AND workspace_id=$2 AND user_id=$3 AND active FOR SHARE',
         [a.grantId, a.workspaceId, a.userId],
       )
-      a = { ...a, scopes: g.scopes, accounts: g.accounts }
+      a = {
+        ...a,
+        scopes: g.scopes,
+        accounts: g.accounts,
+        grantExpiresAt: g.expires_at ? new Date(g.expires_at).toISOString() : undefined,
+      }
     }
-    allow(a, op.scope)
+    if (name !== 'agents_connection') allow(a, op.scope)
     if (
       ![
         'workspace_list',
@@ -51,6 +59,9 @@ export async function execute(
         'accounts_disconnect',
         'agents_revoke',
         'studio_disconnect',
+        'agents_connection',
+        'docs_search',
+        'docs_read',
       ].includes(name)
     )
       await requireSubscription(q, a.workspaceId)

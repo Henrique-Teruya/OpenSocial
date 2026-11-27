@@ -1,8 +1,15 @@
+import { authorizationPage } from './authorization-page.ts'
+import { brokerPlatform } from '../../packages/integrations/broker-client.ts'
+import { finishConnection } from '../../packages/integrations/finish-connection.ts'
+import { studioScopes } from '../../packages/core/access.ts'
 import type { FastifyInstance } from 'fastify'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
+import { fromNodeHeaders } from 'better-auth/node'
 import {
   Fault,
+  accountAccess,
+  allow,
   getSecret,
   hash,
   origin,
@@ -14,9 +21,16 @@ import {
   one,
 } from '../../packages/core/config.ts'
 import { grant } from '../../packages/core/operations.ts'
-import { exchange } from '../../packages/integrations/index.ts'
+import {
+  accessToken,
+  capabilities,
+  exchange,
+  profileAvatar,
+  ProviderError,
+  tiktokCreatorInfo,
+} from '../../packages/integrations/index.ts'
 import type { Database } from '../../packages/database/index.ts'
-import { principal, sessionUser, type Auth } from './auth.ts'
+import { principal, type Auth } from './auth.ts'
 
 import { requireSubscription } from '../../packages/core/subscriptions.ts'
 const safeRedirect = (s: string) => {
@@ -35,14 +49,124 @@ const safeRedirect = (s: string) => {
 }
 export function addOAuth(app: FastifyInstance, db: Database, auth: Auth) {
   const accountsResult = (result: string) => origin() + '/?view=accounts&connection=' + result
+  app.get('/api/social/accounts/:id/avatar', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const actor = await principal(db, auth, req)
+    allow(actor, 'read')
+    const { id } = z.object({ id: z.string().min(1).max(128) }).parse(req.params)
+    accountAccess(actor, id)
+    await requireSubscription(db, actor.workspaceId)
+    const account = await one(
+      db,
+      "SELECT id, platform, remote_id, scopes, handle FROM social_accounts WHERE id=$1 AND workspace_id=$2 AND status='connected' AND platform IN ('youtube','instagram','tiktok')",
+      [id, actor.workspaceId],
+    )
+    return { url: await profileAvatar(db, account).catch(() => null) }
+  })
+  app.get('/api/social/accounts/:id/tiktok-creator', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const actor = await principal(db, auth, req)
+    allow(actor, 'publish')
+    const { id } = z.object({ id: z.string().min(1).max(128) }).parse(req.params)
+    accountAccess(actor, id)
+    await requireSubscription(db, actor.workspaceId)
+    const account = await one(
+      db,
+      "SELECT id,platform,status,scopes FROM social_accounts WHERE id=$1 AND workspace_id=$2 AND platform='tiktok'",
+      [id, actor.workspaceId],
+    )
+    if (!capabilities(account).publish)
+      throw new Fault(
+        'tiktok_unavailable',
+        'A conta precisa de autorização para publicar no TikTok.',
+      )
+    try {
+      return await tiktokCreatorInfo(await accessToken(db, account))
+    } catch (error) {
+      if (error instanceof ProviderError) {
+        if (error.status === 401)
+          throw new Fault('tiktok_unavailable', 'Reconecte a conta para publicar no TikTok.')
+        throw new Fault(
+          'tiktok_unavailable',
+          'O TikTok não conseguiu carregar as opções de publicação. Tente mais tarde.',
+          503,
+        )
+      }
+      throw error
+    }
+  })
+  app.get('/api/social/authorize/:id', async (req, reply) => {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params)
+    const f = await one(
+      db,
+      'SELECT platform,verifier FROM oauth_flows WHERE id=$1 AND expires_at>now() AND verifier IS NOT NULL AND NOT completed',
+      [id],
+    )
+    if (!unseal(f.verifier).providerUrl)
+      throw new Fault('authorization_expired', 'Inicie uma nova autorização.', 410)
+    return authorizationPage(reply, brokerPlatform.parse(f.platform))
+  })
+  app.post('/api/social/authorize/:id', async (req, reply) => {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params)
+    const { userCode } = z.object({ userCode: z.string().trim().max(12) }).parse(req.body)
+    const proof = token()
+    const redirect = await db.tx(async (q) => {
+      const f = await one(
+        q,
+        'SELECT verifier FROM oauth_flows WHERE id=$1 AND expires_at>now() AND verifier IS NOT NULL AND NOT completed FOR UPDATE',
+        [id],
+      )
+      const stored = unseal(f.verifier)
+      if (!stored.providerUrl || !stored.browserCode || stored.attempts >= 5) return null
+      const valid = stored.browserCode === hash(userCode.toUpperCase())
+      const url = stored.providerUrl
+      stored.attempts++
+      if (valid) {
+        delete stored.providerUrl
+        stored.browserProof = hash(proof)
+      }
+      await q.query('UPDATE oauth_flows SET verifier=$2 WHERE id=$1', [id, seal(stored)])
+      return valid ? url : null
+    })
+    if (!redirect)
+      throw new Fault(
+        'authorization_expired',
+        'Confira o código ou inicie uma nova autorização.',
+        410,
+      )
+    return reply
+      .header('Cache-Control', 'no-store')
+      .header(
+        'Set-Cookie',
+        'os_social_' +
+          id +
+          '=' +
+          proof +
+          '; HttpOnly; SameSite=Lax; Max-Age=600; Path=/api/social/' +
+          (origin().startsWith('https:') ? '; Secure' : ''),
+      )
+      .redirect(redirect, 303)
+  })
   app.get(
     '/api/social/:platform/callback',
     {
       errorHandler(error, req, reply) {
         if (!req.headers.accept?.includes('text/html')) throw error
+        req.log.warn(
+          {
+            platform: (req.params as { platform?: string }).platform,
+            outcome: error instanceof Fault ? error.code : error.name,
+            providerStatus: error instanceof ProviderError ? error.status : undefined,
+            providerReason: error instanceof ProviderError ? error.reason : undefined,
+            receivedCode: typeof (req.query as { code?: unknown }).code === 'string',
+          },
+          'social authorization failed',
+        )
         const reason =
           error instanceof Fault &&
-          ['unauthorized', 'channel_required', 'not_found'].includes(error.code)
+          ['unauthorized', 'channel_required', 'instagram_account_required', 'not_found'].includes(
+            error.code,
+          )
             ? error.code
             : 'failed'
         return reply.redirect(accountsResult(reason))
@@ -50,8 +174,7 @@ export function addOAuth(app: FastifyInstance, db: Database, auth: Auth) {
     },
     async (req, reply) => {
       reply.header('Cache-Control', 'no-store').header('Referrer-Policy', 'no-referrer')
-      const user = await sessionUser(auth, req),
-        p = z.enum(['youtube', 'instagram', 'tiktok']).parse((req.params as any).platform)
+      const p = z.enum(['youtube', 'instagram', 'tiktok']).parse((req.params as any).platform)
       const { code, state, error } = z
         .object({
           code: z.string().min(1).optional(),
@@ -59,12 +182,31 @@ export function addOAuth(app: FastifyInstance, db: Database, auth: Auth) {
           error: z.string().optional(),
         })
         .parse(req.query)
+      // Session lookup uses its own connection. Resolve it before locking the embedded database.
+      const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) })
+      let browserCompletion = false
       const result = await db.tx(async (q) => {
         const f = await one(
           q,
-          'SELECT * FROM oauth_flows WHERE state_hash=$1 AND platform=$2 AND user_id=$3 AND expires_at>now() AND NOT completed AND verifier IS NOT NULL FOR UPDATE',
-          [hash(state), p, user.id],
+          'SELECT * FROM oauth_flows WHERE state_hash=$1 AND platform=$2 AND expires_at>now() AND NOT completed AND verifier IS NOT NULL FOR UPDATE',
+          [hash(state), p],
         )
+        const stored = unseal(f.verifier)
+        if (stored.browserCode) {
+          const cookieName = 'os_social_' + f.id + '='
+          const cookie = (req.headers.cookie || '')
+            .split(';')
+            .map((c) => c.trim())
+            .find((c) => c.startsWith(cookieName))
+          if (
+            !cookie ||
+            !stored.browserProof ||
+            hash(cookie.slice(cookieName.length)) !== stored.browserProof
+          )
+            throw new Fault('unauthorized', 'Abra a autorização pelo OpenSocial.', 401)
+          browserCompletion = true
+        } else if (session?.user.id !== f.user_id)
+          throw new Fault('unauthorized', 'Entre com a conta que iniciou a autorização.', 401)
         if (error === 'access_denied') {
           await q.query('UPDATE oauth_flows SET verifier=NULL WHERE id=$1', [f.id])
           return 'cancelled'
@@ -72,37 +214,19 @@ export function addOAuth(app: FastifyInstance, db: Database, auth: Auth) {
         if (error || !code)
           throw new Fault('connection_failed', 'A rede não concluiu a autorização.')
         await requireSubscription(q, f.workspace_id)
-        const stored = unseal(f.verifier)
-        const m = await one(q, 'SELECT role FROM members WHERE workspace_id=$1 AND user_id=$2', [
-          f.workspace_id,
-          user.id,
-        ])
-        if (m.role === 'viewer') throw new Fault('forbidden', 'Acesso insuficiente.', 403)
-        if (stored.grantId)
-          await one(
-            q,
-            "SELECT id FROM grants WHERE id=$1 AND workspace_id=$2 AND NOT revoked AND expires_at>now() AND 'accounts'=ANY(scopes)",
-            [stored.grantId, f.workspace_id],
-          )
-        const profile = await exchange(p, code, stored.verifier, stored.keys)
-        if (stored.accountId)
-          await one(
-            q,
-            'SELECT id FROM social_accounts WHERE id=$1 AND workspace_id=$2 AND remote_id=$3 AND platform=$4',
-            [stored.accountId, f.workspace_id, profile.id, p],
-          )
-        const a = await one(
-          q,
-          "INSERT INTO social_accounts(id,workspace_id,platform,remote_id,name,scopes) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(workspace_id,platform,remote_id) DO UPDATE SET status='connected',name=excluded.name,scopes=excluded.scopes RETURNING id",
-          [uid(), f.workspace_id, p, profile.id, profile.name, profile.scopes],
+        await finishConnection(q, f, stored, p, () =>
+          exchange(p, code, stored.verifier, stored.keys),
         )
-        await q.query(
-          'INSERT INTO credentials VALUES($1,$2) ON CONFLICT(account_id) DO UPDATE SET sealed=excluded.sealed',
-          [a.id, seal(profile.credentials)],
-        )
-        await q.query('UPDATE oauth_flows SET completed=true,verifier=null WHERE id=$1', [f.id])
         return 'connected'
       })
+      if (browserCompletion)
+        return reply
+          .type('text/plain; charset=utf-8')
+          .send(
+            result === 'connected'
+              ? 'Conta autorizada. Volte ao OpenSocial e confirme a conexão.'
+              : 'Autorização cancelada.',
+          )
       return reply.redirect(accountsResult(result))
     },
   )
@@ -157,7 +281,7 @@ export function addOAuth(app: FastifyInstance, db: Database, auth: Auth) {
     code_challenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
     state: z.string().max(2048).default(''),
     resource: z.literal(resource).optional(),
-    scope: z.string().default('read'),
+    scope: z.string().default(studioScopes.join(' ')),
   })
   async function validated(params: unknown) {
     const v = authParams.parse(params),
@@ -166,7 +290,7 @@ export function addOAuth(app: FastifyInstance, db: Database, auth: Auth) {
         v.redirect_uri,
       ])
     const requested = [...new Set(v.scope.split(' ').filter(Boolean))]
-    if (requested.some((s) => !scopes.includes(s as any)))
+    if (!requested.length || requested.some((s) => !scopes.includes(s as any)))
       throw new Fault('invalid_scope', 'Escopo inválido.')
     return { v, client, requested }
   }
@@ -178,6 +302,20 @@ export function addOAuth(app: FastifyInstance, db: Database, auth: Auth) {
         encodeURIComponent(new URLSearchParams(v as Record<string, string>).toString()),
     )
   })
+  app.post('/api/oauth/consent/preview', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const actor = await principal(db, auth, req)
+    if (actor.grantId || actor.role !== 'owner')
+      throw new Fault('forbidden', 'Apenas o titular pode delegar.', 403)
+    const { v, client, requested } = await validated(req.body)
+    return {
+      clientName: client.name,
+      redirectUri: v.redirect_uri,
+      scopes: requested,
+      validForHours: null,
+      workspace: await one(db, 'SELECT id,name FROM workspaces WHERE id=$1', [actor.workspaceId]),
+    }
+  })
   app.post('/api/oauth/consent', async (req) => {
     const a = await principal(db, auth, req)
     if (a.grantId || a.role !== 'owner')
@@ -185,7 +323,9 @@ export function addOAuth(app: FastifyInstance, db: Database, auth: Auth) {
     const input = z
       .object({
         params: z.record(z.string(), z.string()),
-        accounts: z.array(z.string()).nullable(),
+        accounts: z.array(z.string()).nullable().default(null),
+        scopes: z.array(z.enum(scopes)).min(1).optional(),
+        days: z.number().int().min(1).max(365).nullable().default(null),
         approve: z.boolean(),
       })
       .parse(req.body)
@@ -196,14 +336,16 @@ export function addOAuth(app: FastifyInstance, db: Database, auth: Auth) {
       url.searchParams.set('error', 'access_denied')
       return { url: url.toString() }
     }
+    if (input.scopes?.some((s) => !requested.includes(s)))
+      throw new Fault('invalid_scope', 'Escolha somente ações solicitadas pela ferramenta.')
     await requireSubscription(db, a.workspaceId)
     const code = token()
     await db.tx(async (q) => {
       const g = await grant(q, a, {
         name: client.name,
-        scopes: requested,
+        scopes: input.scopes ?? requested,
         accounts: input.accounts,
-        days: 1,
+        days: input.days,
       })
       await q.query("INSERT INTO agent_codes VALUES($1,$2,$3,$4,$5,now()+interval '5 minutes')", [
         hash(code),
@@ -243,17 +385,22 @@ export function addOAuth(app: FastifyInstance, db: Database, auth: Auth) {
           createHash('sha256').update(i.code_verifier).digest('base64url'),
         ],
       )
-      return one(
+      await one(
         q,
-        'UPDATE grants SET digest=$2 WHERE id=$1 AND NOT revoked AND expires_at>now() RETURNING scopes,expires_at',
+        'UPDATE grants SET digest=$2 WHERE id=$1 AND NOT revoked AND (expires_at IS NULL OR expires_at>now()) RETURNING id',
         [c.grant_id, hash(access)],
       )
+      return one(q, 'SELECT scopes,expires_at FROM effective_grants WHERE id=$1 AND active', [
+        c.grant_id,
+      ])
     })
     reply.header('Cache-Control', 'no-store')
     return {
       access_token: access,
       token_type: 'Bearer',
-      expires_in: Math.max(0, Math.floor((+new Date(issued.expires_at) - Date.now()) / 1000)),
+      ...(issued.expires_at && {
+        expires_in: Math.max(0, Math.floor((+new Date(issued.expires_at) - Date.now()) / 1000)),
+      }),
       scope: issued.scopes.join(' '),
     }
   })

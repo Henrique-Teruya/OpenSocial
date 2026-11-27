@@ -28,12 +28,16 @@ import {
   ChartNoAxesColumn,
 } from 'lucide-react'
 import { Badge, Brand, Empty, Modal, PostList, Timeline } from './components'
-import { rpc, authCall, request, type Item } from './client'
+import { accountLabel, rpc, authCall, request, networks, type Item } from './client'
 import { Subscription } from './billing-panel'
 import { Chat } from './chat'
-import { Composer } from './composer'
-import { Accounts, Analytics, Calendar, Detail, Library } from './panels'
+import { Composer, type PublicationProposal } from './composer'
+import { AccountChoices, AccessChoices, actionLabels } from './integration-access'
+import { DeliveryHealth } from './delivery'
+import { Analytics } from './analytics'
+import { Accounts, Calendar, Detail, Library } from './panels'
 import { Settings } from './settings'
+import { AgentBatches } from './agent-tools'
 const pages = [
   ['dashboard', 'Visão geral', LayoutDashboard],
   ['publications', 'Publicações', Clapperboard],
@@ -43,6 +47,17 @@ const pages = [
   ['accounts', 'Contas', Link2],
   ['settings', 'Configurações', Settings2],
 ] as const
+const guideFor: Record<string, string> = {
+  chat: 'chat',
+  dashboard: 'overview',
+  publications: 'publish',
+  calendar: 'calendar',
+  library: 'library',
+  analytics: 'analytics',
+  accounts: 'accounts',
+  settings: 'workspace',
+  'batch-review': 'review',
+}
 const titles: Record<string, string> = {
   chat: 'Chat',
   dashboard: 'Visão geral',
@@ -52,6 +67,7 @@ const titles: Record<string, string> = {
   analytics: 'Analytics',
   accounts: 'Contas conectadas',
   settings: 'Configurações',
+  'batch-review': 'Revisão de agendamentos',
 }
 function Login({ reload }: { reload: () => void }) {
   const [create, setCreate] = useState(false),
@@ -79,11 +95,14 @@ function Login({ reload }: { reload: () => void }) {
           <a className="text-button" href="/conhecer">
             Conhecer o OpenSocial
           </a>
+          <a className="text-button" href="/docs/pt-BR/start.html">
+            Guia de acesso
+          </a>
           <h1>{create ? 'Crie seu estúdio' : 'Entre no estúdio'}</h1>
           <p>
             {create
               ? 'Cadastre sua conta para abrir um workspace.'
-              : 'Abra suas conversas e edite suas mídias.'}
+              : 'Consulte resultados e programe seus vídeos.'}
           </p>
           <form
             onSubmit={async (e) => {
@@ -203,11 +222,13 @@ function AcceptInvite({ invitation }: { invitation: string }) {
 function Studio() {
   const qc = useQueryClient(),
     [view, setView] = useState('chat'),
+    [batchId, setBatchId] = useState(''),
     [chat, setChat] = useState(''),
     [draftNo, newDraft] = useState(0),
-    [initialMedia, setInitialMedia] = useState(''),
+    [chatProposal, setChatProposal] = useState<{ value: PublicationProposal; intent: string }>(),
     [composer, setComposer] = useState(false),
     [post, setPost] = useState(''),
+    [postTrigger, setPostTrigger] = useState<HTMLButtonElement>(),
     [mobile, setMobile] = useState(false),
     [message, setMessage] = useState(''),
     [dark, setDark] = useState(false),
@@ -215,7 +236,10 @@ function Studio() {
     [account, setAccount] = useState(''),
     [state, setState] = useState(''),
     [authorize, setAuthorize] = useState(''),
-    [oauthIds, setOauthIds] = useState<string[]>([])
+    [oauthIds, setOauthIds] = useState<string[] | null>(null),
+    [limitConnection, setLimitConnection] = useState(false),
+    [oauthScopes, setOauthScopes] = useState<string[] | null>(null),
+    [oauthDays, setOauthDays] = useState('')
   const [invite, setInvite] = useState('')
   const me = useQuery({
     queryKey: ['workspace'],
@@ -229,15 +253,26 @@ function Studio() {
       const url = new URL(location.href)
       setBilling(url.searchParams.has('assinatura'))
       const v = url.searchParams.get('view') || 'chat'
-      setView(Object.hasOwn(titles, v) ? v : 'chat')
+      const batch = url.searchParams.get('batch') || ''
+      const screen = v === 'settings' && batch ? 'batch-review' : v
+      setBatchId(batch)
+      setView(Object.hasOwn(titles, screen) ? screen : 'chat')
       setChat(url.searchParams.get('chat') || '')
+      setPost(url.searchParams.get('publication') || '')
+      setPostTrigger(undefined)
       setAuthorize(url.searchParams.get('authorize') || '')
+      setOauthIds(null)
+      setLimitConnection(false)
+      setOauthScopes(null)
+      setOauthDays('')
       const connection = url.searchParams.get('connection')
       if (connection && v === 'accounts') {
         const feedback: Record<string, string> = {
           connected: 'Conta conectada. Ela já aparece em Contas.',
           cancelled: 'Você cancelou a conexão. Pode tentar de novo quando quiser.',
           channel_required: 'Escolha uma conta Google que tenha um canal do YouTube.',
+          instagram_account_required:
+            'Escolha um perfil profissional no portfólio que administra a conta do Instagram.',
           unauthorized: 'Entre novamente no OpenSocial e conecte sua conta.',
           not_found: 'Esta autorização expirou ou já foi usada. Clique em conectar novamente.',
           failed: 'A rede não concluiu a conexão. Tente novamente.',
@@ -269,6 +304,17 @@ function Studio() {
   const ac = useQuery(query('accounts', 'accounts_list')),
     pr = useQuery(query('projects', 'projects_list')),
     work = useQuery(query('workspaces', 'workspace_list'))
+  const authPreview = useQuery({
+    queryKey: ['oauth-consent-preview', ws?.id, authorize],
+    queryFn: () =>
+      request('/api/oauth/consent/preview', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(new URLSearchParams(authorize))),
+      }),
+    enabled: Boolean(ws && authorize),
+    retry: false,
+  })
   const allPages = async (op: string) => {
     const rows: Item[] = []
     for (let offset = 0; ; offset += 200) {
@@ -302,7 +348,7 @@ function Studio() {
       (!state || state === p.status),
   )
   function openComposer() {
-    setInitialMedia('')
+    setChatProposal(undefined)
     setComposer(true)
     void qc.invalidateQueries({ queryKey: ['media'] })
     void qc.invalidateQueries({ queryKey: ['accounts'] })
@@ -316,6 +362,7 @@ function Studio() {
     const url = new URL(location.href)
     url.hash = ''
     url.searchParams.set('view', v)
+    url.searchParams.delete('batch')
     if (conversation) url.searchParams.set('chat', conversation)
     else url.searchParams.delete('chat')
     history.pushState({}, '', url)
@@ -358,7 +405,10 @@ function Studio() {
   if (billing) return <Subscription locked={false} />
   const pending = rows.filter((p) => ['scheduled', 'sending', 'processing'].includes(p.status)),
     attention = rows.filter((p) => ['action_required', 'unknown', 'failed'].includes(p.status))
-  const open = (p: Item) => setPost(p.id),
+  const open = (p: Item, trigger?: HTMLButtonElement) => {
+      setPostTrigger(trigger)
+      setPost(p.id)
+    },
     zone = ws.timezone,
     changeWs = (v: string) => {
       localStorage.setItem('os-workspace', v)
@@ -427,6 +477,9 @@ function Studio() {
           ))}
         </nav>
         <div className="sidebar-foot">
+          <a className="text-button" href="/docs/pt-BR/index.html">
+            Documentação
+          </a>
           <button
             onClick={() => {
               localStorage.setItem('os-theme', dark ? 'light' : 'dark')
@@ -462,6 +515,9 @@ function Studio() {
           <span>Workspace</span>
           <span className="slash">/</span>
           <b>{titles[view]}</b>
+          <a className="text-button" href={'/docs/pt-BR/' + guideFor[view] + '.html'}>
+            Guia desta tela
+          </a>
           <div className="user-dot" title={ws.name}>
             {ws.name[0]?.toUpperCase()}
           </div>
@@ -473,11 +529,12 @@ function Studio() {
             ws={ws}
             settings={() => navigate('settings')}
             assets={assets}
+            accounts={accounts}
             project={projects[0]?.id || ''}
             open={(id) => navigate('chat', id)}
-            publish={(id) => {
+            publish={(value, intent) => {
               openComposer()
-              setInitialMedia(id)
+              setChatProposal({ value, intent })
             }}
           />
         </div>
@@ -511,6 +568,7 @@ function Studio() {
             )}
             {view === 'dashboard' && (
               <>
+                <DeliveryHealth workspace={ws.id} zone={zone} open={setPost} />
                 <div className="stats">
                   {[
                     [pending.length, 'Na programação', CalendarDays, 'calendar'],
@@ -661,25 +719,36 @@ function Studio() {
                 }}
               />
             )}
-            {view === 'analytics' && (
-              <Analytics accounts={accounts} projects={projects} problem={problem} />
-            )}
+            {view === 'analytics' && <Analytics accounts={accounts} zone={zone} />}
             {view === 'settings' && (
               <Settings
                 resumeChat={() => navigate('chat', chat, true)}
                 ws={ws}
                 accounts={accounts}
-                projects={projects}
                 done={done}
                 problem={problem}
               />
             )}
+            {view === 'batch-review' &&
+              (ws.role === 'owner' ? (
+                <AgentBatches
+                  key={ws.id + ':' + batchId}
+                  workspaceId={ws.id}
+                  initialBatchId={batchId}
+                  done={done}
+                  problem={problem}
+                />
+              ) : (
+                <p role="alert">Use a conta do titular do workspace para revisar o lote.</p>
+              ))}
           </div>
         )}
       </main>
       {composer && (
         <Composer
-          initialMedia={initialMedia}
+          workspace={ws.id}
+          initialProposal={chatProposal?.value}
+          intentId={chatProposal?.intent}
           accounts={accounts}
           media={assets}
           projects={projects}
@@ -693,7 +762,23 @@ function Studio() {
         />
       )}
       {post && (
-        <Detail id={post} zone={zone} close={() => setPost('')} done={done} problem={problem} />
+        <Detail
+          key={post}
+          owner={ws?.role === 'owner'}
+          id={post}
+          zone={zone}
+          returnFocus={postTrigger}
+          close={() => {
+            const url = new URL(location.href)
+            if (url.searchParams.has('publication')) {
+              url.searchParams.delete('publication')
+              window.history.replaceState(window.history.state, '', url)
+            }
+            setPost('')
+          }}
+          done={done}
+          problem={problem}
+        />
       )}
       {invite && (
         <Modal title="Convite para workspace" close={() => setInvite('')}>
@@ -714,48 +799,87 @@ function Studio() {
         </Modal>
       )}
       {authorize && (
-        <Modal title="Autorizar agente externo" close={() => setAuthorize('')}>
+        <Modal title="Conectar ferramenta" close={() => setAuthorize('')}>
           <p>
             Workspace <b>{ws.name}</b>
           </p>
-          <p>
-            Cliente <code>{new URLSearchParams(authorize).get('client_id')}</code>
-          </p>
-          <p>
-            Retorno <code>{new URLSearchParams(authorize).get('redirect_uri')}</code>
-          </p>
-          <p>
-            Permissões solicitadas: <b>{new URLSearchParams(authorize).get('scope') || 'read'}</b>
-          </p>
-          <fieldset>
-            <legend>Contas que o agente poderá operar</legend>
-            {accounts.map((a) => (
-              <label className="check" key={a.id}>
+          {authPreview.error && <p role="alert">{authPreview.error.message}</p>}
+          {authPreview.isLoading && <p>Conferindo a solicitação de conexão…</p>}
+          {authPreview.data && (
+            <>
+              <p>
+                Cliente <b>{authPreview.data.clientName}</b>
+              </p>
+              <p>
+                Retorno <code>{authPreview.data.redirectUri}</code>
+              </p>
+              <p>
+                Ações solicitadas ·{' '}
+                {authPreview.data.scopes.map((s: string) => actionLabels[s] ?? s).join(', ')}
+              </p>
+              <p>Esta conexão segue os limites do estúdio até você desconectá-la.</p>
+              <label className="check">
                 <input
                   type="checkbox"
-                  checked={oauthIds.includes(a.id)}
-                  onChange={(e) =>
-                    setOauthIds(
-                      e.target.checked ? [...oauthIds, a.id] : oauthIds.filter((id) => id !== a.id),
-                    )
-                  }
+                  checked={limitConnection}
+                  onChange={(e) => setLimitConnection(e.target.checked)}
                 />
-                {a.name}
+                Limitar esta conexão
               </label>
-            ))}
-          </fieldset>
+              {limitConnection && (
+                <>
+                  <fieldset>
+                    <legend>Ações desta conexão</legend>
+                    <AccessChoices
+                      choices={authPreview.data.scopes.map((id: string) => ({
+                        id,
+                        name: actionLabels[id] ?? id,
+                      }))}
+                      selected={oauthScopes ?? authPreview.data.scopes}
+                      change={setOauthScopes}
+                    />
+                  </fieldset>
+                  <AccountChoices accounts={accounts} selected={oauthIds} change={setOauthIds} />
+                  <label>
+                    Validade em dias (opcional)
+                    <input
+                      type="number"
+                      min="1"
+                      max="365"
+                      value={oauthDays}
+                      placeholder="Até desconectar"
+                      onChange={(e) => setOauthDays(e.target.value)}
+                    />
+                  </label>
+                </>
+              )}
+            </>
+          )}
           <footer>
             {[false, true].map((approve) => (
               <button
                 className={approve ? 'primary' : ''}
                 key={String(approve)}
+                disabled={
+                  approve &&
+                  (!authPreview.data ||
+                    authPreview.data.workspace.id !== ws.id ||
+                    (limitConnection &&
+                      (oauthScopes?.length === 0 ||
+                        (oauthDays !== '' &&
+                          (!Number.isInteger(Number(oauthDays)) ||
+                            Number(oauthDays) < 1 ||
+                            Number(oauthDays) > 365)))))
+                }
                 onClick={() =>
                   request('/api/oauth/consent', {
                     method: 'POST',
                     headers: { 'content-type': 'application/json' },
                     body: JSON.stringify({
                       params: Object.fromEntries(new URLSearchParams(authorize)),
-                      accounts: oauthIds,
+                      accounts: limitConnection ? oauthIds : null,
+                      scopes: limitConnection ? (oauthScopes ?? undefined) : undefined,
+                      days: limitConnection && oauthDays ? Number(oauthDays) : null,
                       approve,
                     }),
                   })
@@ -763,7 +887,7 @@ function Studio() {
                     .catch(problem)
                 }
               >
-                {approve ? 'Autorizar por 24 horas' : 'Recusar'}
+                {approve ? 'Continuar' : 'Recusar'}
               </button>
             ))}
           </footer>

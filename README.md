@@ -1,99 +1,144 @@
-# OpenSocial
+# OpenSocial Desktop
 
-Serviço por assinatura da Seele 7th para editar vídeo, áudio e imagem em conversa com sua IA. Solte os arquivos no chat, escolha o modelo e inclua instruções com `@`. As versões ficam na conversa e na biblioteca. O calendário, as publicações e as métricas continuam disponíveis na navegação lateral.
+Agende vídeos prontos no TikTok, Instagram e YouTube, consulte o calendário e acompanhe resultados. Use a interface desktop, o comando `opensocial` ou seu agente via MCP. O aplicativo desktop e o servidor self-hosted usam a [GNU AGPL-3.0](LICENSE). O código de terceiros conserva as respectivas licenças.
 
-## Instalação de desenvolvimento
+## Instalação
 
-Requisitos: Docker Desktop ou Docker Engine com Compose e Node.js 22.18+ para o assistente de configuração. A aplicação usa Node 24 na imagem.
+A [página de downloads](https://opensocial-two.vercel.app/#instalacao) oferece a versão de teste 0.1.0 para macOS Apple Silicon, macOS Intel e Debian/Ubuntu x86-64. O instalador para Windows está em preparação. O [guia do desktop](desktop/README.md) descreve a compilação e o empacotamento. Os instaladores, o código correspondente e os arquivos de verificação ficam na [distribuição pública](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases). O instalador inclui o CLI, o runtime local, o serviço de publicação, o manual offline e oito skills de TikTok. A publicação real em cada rede depende da liberação do app de desenvolvedor correspondente.
+
+Abra OpenSocial e escolha **meu computador** ou indique a origem HTTPS de uma instalação própria. Crie sua conta naquela instalação. A biblioteca e os agendamentos pertencem ao perfil em que foram criados. Fechar a janela mantém o serviço local em segundo plano. Uma máquina desligada, suspensa ou sem internet pode perder a janela de envio. Atrasos acima de cinco minutos em publicações ainda não iniciadas exigem revisão. No modo servidor, o servidor precisa ter recebido o arquivo e estar ligado na hora agendada.
 
 ```sh
-npm run setup
-docker compose up -d --build
+opensocial profile show
+opensocial login
+opensocial accounts list --json
+opensocial skills list
+opensocial docs read agents
 ```
 
-Abra [o estúdio local](http://localhost:3000) e crie sua conta. A instalação usa PostgreSQL, Redis/BullMQ, SeaweedFS, API, worker e painel. O assistente gera segredos distintos no arquivo privado `.env`. Também é possível copiar `.env.example` e preencher as chaves manualmente. Para abrir o produto a outras máquinas, configure uma origem HTTPS, proxy e limites de upload adequados. [Instalação, OAuth e recuperação](docs/09-security-deployment.md)
+## Chat e agentes
 
-## Conectar a IA e editar
+Conecte o ChatGPT em **Configurações → Inteligências artificiais** e conclua o consentimento da sua conta no navegador. Peça, por exemplo, “Quais vídeos tiveram mais visualizações nesta semana?” ou “Prepare a legenda e sugira um horário para este vídeo”. Confira o arquivo, o destino, a legenda e a data antes de confirmar. O TikTok tem revisão individual de privacidade e consentimento.
 
-1. No computador onde estão as contas de IA, instale as dependências com `npm ci`. Com o Docker ativo e a imagem do OpenSocial construída, execute `npm run studio` na pasta do projeto. O modo `npm run dev` já inicia a ponte. Use a mesma origem PUBLIC_URL no navegador e na ponte.
-2. Em **Configurações → Inteligências artificiais**, clique em **Conectar** no cartão ChatGPT (Codex), Claude ou Antigravity. O provedor utiliza seu login local. O Codex precisa estar no PATH, o Claude usa Claude Code e o Antigravity usa `agy`. O navegador pode solicitar acesso à rede local. A autorização do workspace vale 30 dias e pode ser renovada ou encerrada no cartão.
-3. Abra **Nova conversa**. O seletor reúne os modelos das contas conectadas. A instalação antiga do Antigravity oferece o modelo padrão se seu CLI ainda não tiver seleção individual. Escreva o pedido, adicione arquivos ou selecione a biblioteca e escolha **Ferramentas**. Pressione Enter para enviar e Shift+Enter para inserir uma linha.
-4. Experimente “Anime a palavra ESTÚDIO no centro deste vídeo” com **Kinetic Typography**. Na resposta, reproduza o resultado e peça outra versão. **Criar publicação** abre o formulário com o vídeo selecionado.
-5. Para dublar, prepare o renderizador de voz com `npm run studio:voice`, depois clique em **Atualizar modelos** no cartão de IA para reiniciar sua ponte. A imagem contém Whisper, Kokoro e OpenVoice V2 para português brasileiro e inglês. O processamento de mídia usa CPU local. O agente recebe o pedido, os documentos, os metadados e os resultados das análises necessárias, incluindo transcrições. [Ferramentas de edição](tools)
+Para usar um cliente externo, instale o próprio cliente e escolha um dos comandos abaixo. O configurador registra o MCP e instala as skills no diretório do cliente. Reinicie a sessão do agente e consulte `agents_connection`. Para autorizar a leitura de arquivos locais, configure `OPENSOCIAL_MEDIA_ROOT` no ambiente do conector.
 
-Adicione um arquivo UTF-8 `.md` à pasta `tools/`. A primeira linha de título dá nome à ferramenta. O corpo inteiro entra no prompt na ordem da seleção. Em Compose, a pasta é montada na API, e a lista se atualiza sem reconstruir a imagem.
+```sh
+opensocial agents setup codex
+opensocial agents setup claude
+opensocial agents setup antigravity
+```
 
-## Conectar as redes sociais
+No modo manual do cliente MCP, use o comando `opensocial` e o argumento `mcp`. Para um servidor remoto, a rota `/mcp` também oferece OAuth com PKCE. O CLI lê a delegação do cofre do sistema. Na edição de desenvolvimento para Linux, esse cofre usa Secret Service e `secret-tool`.
 
-Em **Contas**, escolha **Conectar com Google** para o YouTube ou **Conectar com Instagram/TikTok** no cartão correspondente. Faça login na própria rede e autorize o OpenSocial. Você volta à lista com a conta conectada.
+## Contas sociais
 
-O operador registra o OpenSocial uma vez por provedor. Para habilitar o login em todos os workspaces, use as credenciais da instalação em `.env` e reaplique o Compose. O proprietário também pode ativar uma rede só para seu workspace em **Configurações → Aplicativos das redes sociais**. Esse painel tem os links em ordem, o endereço exato de retorno e os campos privados de ID e segredo. As chaves do workspace ficam cifradas. Em Contas, uma rede pendente exibe o estado **Aguardando ativação pelo administrador**.
+Em **Contas**, selecione a rede e abra a autorização. Quando houver um código na tela, digite-o no navegador, autorize a conta e volte para **Concluí a autorização**. Em uma instalação com autorização gerenciada, o cadastro de desenvolvedor pertence ao OpenSocial. A opção avançada em Configurações aceita credenciais próprias por workspace.
 
-| Rede | Preparação única |
-|---|---|
-| YouTube | Ative YouTube Data API v3 e YouTube Analytics API. Crie um cliente OAuth web, registre o retorno e entre com o Google que administra o canal. Em modo de teste, inclua o usuário no consentimento. [Google OAuth](https://developers.google.com/youtube/v3/guides/auth/server-side-web-apps) |
-| Instagram | Configure Instagram Login no aplicativo da Meta, com o ID e segredo Instagram, e registre o retorno HTTPS. Use uma conta Criador ou Empresa. O nível de acesso depende de quem administra a conta. [Business Login](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/business-login) |
-| TikTok | Cadastre um app com Login Kit Web, retorno HTTPS e escopo `user.info.basic`. A implementação conecta o perfil. Publicação direta depende de um adaptador adicional, da permissão `video.publish` e da auditoria para visibilidade pública. [Login Kit](https://developers.tiktok.com/doc/login-kit-web/) · [Direct Post](https://developers.tiktok.com/doc/content-posting-api-get-started/) |
+Para habilitar a autorização gerenciada após a aprovação dos provedores:
 
-## Experimentar sem conta social
+1. No servidor HTTPS do operador, configure `PUBLIC_URL`, um `APP_SECRET` persistente e exclusivo, as credenciais oficiais das redes e `OPENSOCIAL_AUTH_SERVER=true`. Registre no provedor o retorno `https://SEU-DOMINIO/api/broker/callback/youtube`, `/instagram` ou `/tiktok`, substituindo o último segmento para cada rede.
+2. Nas instalações e nos pacotes de distribuição, defina `OPENSOCIAL_AUTH_URL` com a origem HTTPS do operador e `OPENSOCIAL_AUTH_NETWORKS` com as redes liberadas, separadas por vírgulas. Os clientes recebem esses dois parâmetros públicos. As chaves de desenvolvedor ficam no servidor de autorização.
+3. Homologue conexão, renovação, publicação e métricas em contas autorizadas. Para TikTok, configure também o modo `TIKTOK_POSTING` e os escopos de leitura aprovados no serviço de autorização e na instalação. Para Instagram local, use Login Unificado com upload direto. Instalações que usam a integração antiga de Reels precisam de um endereço público HTTPS para o arquivo.
 
-Com Node.js 24 e FFmpeg/FFprobe no PATH:
+## Desenvolvimento e servidor próprio
 
 ```sh
 npm ci
 ENABLE_SIMULATED=true npm run dev
 ```
 
-O modo local guarda banco e vídeos em `.data/`. No Compose, habilite `ENABLE_SIMULATED=true` em `.env` e reaplique `docker compose up -d`. Em **Contas**, adicione um destino de simulação. Na **Biblioteca**, envie um MP4. Em **Nova publicação**, escolha o vídeo e a conta, confira a prévia e selecione publicar ou agendar. A simulação produz um ID local e identifica as métricas sociais como indisponíveis.
+O desenvolvimento usa Node 24, FFmpeg e FFprobe, banco embutido em `.data/` e interface em `http://localhost:3000/estudio`. Em **Contas** adicione um destino de simulação. Envie um vídeo na biblioteca, revise a prévia e acompanhe o envio pelo calendário.
 
-## Conectar o Codex local
+Para um servidor próprio, execute `npm run setup` e `docker compose up -d --build`. Configure HTTPS e `PUBLIC_URL` para acesso externo. O modo padrão libera o workspace local ou self-hosted sem assinatura do OpenSocial. O serviço de hospedagem gerenciada é futuro. A atualização de uma instalação existente usa o mesmo armazenamento e aplica as migrações ao banco. Faça backup do banco, da chave da instalação e dos vídeos antes de atualizar.
 
-1. Com as dependências instaladas por `npm ci`, abra **Configurações → Agentes e permissões** no painel. Escolha a conta e os escopos necessários. Para o fluxo do vídeo, use leitura, mídia, publicação e analytics. Copie a credencial para a variável de ambiente `OPENSOCIAL_TOKEN` no processo que iniciará o Codex.
-2. Configure o servidor MCP abaixo no arquivo de configuração do Codex. Substitua os dois caminhos absolutos. A pasta de vídeos é o limite de leitura do conector; links simbólicos são resolvidos antes da verificação.
-3. Em uma nova sessão, peça ao Codex para listar os projetos e contas do OpenSocial. Depois peça: *Envie lançamento.mp4 da pasta autorizada, valide a legenda para o Canal local, agende para amanhã às 18h no fuso America/Sao_Paulo e me devolva o ID.* Outra sessão pode chamar `publications_get` com esse ID.
+### Painel de usuários do Better Auth
 
-```toml
-[mcp_servers.opensocial]
-command = "node"
-args = ["/caminho/absoluto/OpenSocial/scripts/opensocial-mcp.mjs"]
-env_vars = ["OPENSOCIAL_TOKEN"]
+Para conectar o Better Auth Infrastructure a um servidor, configure `BETTER_AUTH_API_KEY` no arquivo privado `.env` e recrie a API com `docker compose up -d --build api`. No projeto do Better Auth, cadastre a URL HTTPS do servidor. O painel consulta os usuários dessa instalação.
 
-[mcp_servers.opensocial.env]
-OPENSOCIAL_URL = "http://localhost:3000"
-OPENSOCIAL_MEDIA_ROOT = "/caminho/absoluto/Videos"
+Para validar a instalação local na porta 3000, vincule o agente à sua conta ngrok. Execute `npx ngrok http 3000 --traffic-policy-file scripts/ngrok-better-auth.yml --inspect=false` e use a URL HTTPS exibida como **Base URL** no Better Auth. Se a configuração do ngrok estiver em um arquivo privado do projeto, acrescente `--config .data/ngrok.yml`. O campo **Base Path** usa `/api/auth`. A política encaminha somente as rotas do painel.
+
+## Agendar lotes de vídeo
+
+Crie um manifesto JSON com `version: 1`, um UUID novo para `batchId` e o ID do projeto. Use os IDs retornados por `accounts list` ou, para redes sociais, a combinação de plataforma e @. Informe o fuso IANA e use datas futuras com deslocamento explícito ou `Z`. Troque datas e IDs do exemplo pelos valores da campanha.
+
+```json
+{
+  "version": 1,
+  "batchId": "054e5c3a-10e1-4d52-a8b1-9bc19d93aae7",
+  "projectId": "id-do-projeto",
+  "timezone": "America/Sao_Paulo",
+  "items": [
+    {
+      "itemId": "video-01",
+      "source": { "file": "video-01.mp4" },
+      "caption": "Legenda da campanha",
+      "targets": [
+        {
+          "account": { "platform": "youtube", "handle": "@teruyadev" },
+          "at": "2027-07-01T18:00:00-03:00",
+          "options": { "title": "Vídeo 01", "visibility": "public", "madeForKids": false }
+        },
+        {
+          "account": { "accountId": "id-da-conta-instagram" },
+          "at": "2027-07-01T19:00:00-03:00"
+        }
+      ]
+    }
+  ]
+}
 ```
 
-Use a mesma origem configurada em PUBLIC_URL. Para clientes remotos, o servidor HTTP está em `/mcp`. Ele oferece descoberta OAuth, registro de cliente público e Authorization Code com PKCE S256. As permissões e contas são aprovadas pelo proprietário no navegador. A autorização remota dura até 24h; depois o cliente inicia nova autorização. O token delegado emitido no painel também funciona como Bearer.
+Para vídeos que já estão prontos na biblioteca do projeto, use `"source": { "mediaId": "id-do-video" }`. O instalador já inclui a inspeção de mídia. Em desenvolvimento, disponibilize FFmpeg e FFprobe no PATH. O caminho é relativo ao manifesto. Por padrão, o CLI permite vídeos sob a pasta do manifesto. Para usar outra pasta autorizada, configure `OPENSOCIAL_MEDIA_ROOT` ou use `--media-root`. O CLI aceita um manifesto de até 50 vídeos, com até 20 destinos por vídeo.
+
+```sh
+opensocial batch plan campanha.json --dry-run --json
+opensocial batch apply campanha.json --jsonl
+opensocial batch status 054e5c3a-10e1-4d52-a8b1-9bc19d93aae7 --json
+```
+
+A pré-validação confere mídia, datas, contas, visibilidade e permissões antes de reservar ou enviar vídeos. Confira o nome, o @ e o estado de cada destino. A aplicação retorna uma linha JSON por destino e uma linha final com o resumo. Códigos de saída:
+
+| Código | Resultado                                                                                                                   |
+| ------ | --------------------------------------------------------------------------------------------------------------------------- |
+| 0      | Comando concluído. No agendamento, todos os destinos foram agendados ou avançaram para envio, processamento ou confirmação. |
+| 1      | Falha de conexão, credencial ou execução.                                                                                   |
+| 2      | Entrada inválida ou lote bloqueado na validação inicial.                                                                    |
+| 3      | Lote parcial ou com destinos que precisam de ação.                                                                          |
+
+Em caso de interrupção, repita a aplicação com o mesmo manifesto e o mesmo UUID. O estúdio retoma os destinos pendentes e preserva IDs e resultados mesmo após um novo login. Use o status para distinguir agendado de confirmado pela rede. Um resultado incerto pede conferência antes de reenviar. Se alterar o conteúdo da campanha, use um novo UUID e consulte o lote anterior para evitar repetir o que já foi agendado.
+
+Se a delegação vencer antes da data de um destino, o link de aprovação abre o lote em **Revisão de agendamentos**. O titular confere vídeo, conta, legenda e horário antes de aprovar os destinos pendentes. Os envios ao TikTok têm confirmação separada por vídeo e seguem a elegibilidade da conta.
+
+Pela API ou pelo MCP, o fluxo usa `batches_plan`, `batches_register`, `batches_upload`, `batches_apply` e `batches_status`. Envie um `mediaId` ou um descritor de upload com nome, metadados e SHA-256 no manifesto da API. No MCP local, `batches_plan_file` produz esse manifesto e `batches_upload_file` envia o arquivo da pasta autorizada depois do registro.
 
 ## Integrações e operação
 
-| Destino | Implementação |
-|---|---|
-| YouTube | OAuth de canal, upload retomável, título e visibilidade explícitos, verificação de processamento e consulta ao YouTube Analytics. |
-| Instagram | Instagram Login profissional, Reel por contêiner, URL assinada para a Meta, confirmação e insights. Requer HTTPS externamente acessível. |
-| Simulação | Fluxo editorial local, inclusive recuperação pelo worker, sem contato com redes sociais. |
-| TikTok | Login Kit Web e identificação do perfil. Direct Post e métricas seguem no roteiro. |
-| X | Viabilidade documentada, com ativação posterior. |
+| Destino   | Implementação                                                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| YouTube   | OAuth de canal, upload retomável, título e visibilidade explícitos, verificação de processamento e consulta ao YouTube Analytics. |
+| Instagram | Login Unificado, upload direto de Reels, confirmação e insights conforme as permissões da conta.                                  |
+| Simulação | Fluxo editorial local, inclusive recuperação pelo worker, sem contato com redes sociais.                                          |
+| TikTok    | Login Kit Web, identificação do perfil e Direct Post conforme a configuração e a elegibilidade.                                   |
+| X         | Viabilidade documentada, com ativação posterior.                                                                                  |
 
 Os adaptadores reais precisam ser homologados nas contas do operador. A [matriz de APIs](docs/02-api-feasibility.md) registra escopos, quotas, revisão e fontes.
 
 O contrato OpenAPI está em [GET /api/v1/openapi.json](http://localhost:3000/api/v1/openapi.json). A API aceita cookie de sessão ou delegação Bearer. No painel, o catálogo em Configurações permite inspecionar os esquemas. Para uma gravação REST, forneça o cabeçalho `Idempotency-Key`. MCP usa `requestKey`. Listas paginadas usam `limit` e `offset`. Resultados de upload, processamento e confirmação são estados diferentes.
 
-## Verificar
+## Manual do estúdio
+
+Abra **Documentação** no estúdio ou consulte o [manual público em português](https://opensocial-two.vercel.app/docs/pt-BR/index.html) e a [edição em inglês](https://opensocial-two.vercel.app/docs/en/index.html). Cada instalação também serve os guias em Markdown e um índice em `/llms.txt`. O CLI inclui o manual para consulta offline. Use `opensocial docs list`, `opensocial docs read agents` ou `opensocial docs path campaign --lang en`. No MCP, consulte os recursos `opensocial://docs/{lang}/{id}` ou as ferramentas `docs_search` e `docs_read`.
+
+Os artigos ficam em `apps/site/manual/{pt-BR,en}`. Após mudar uma operação, atualize os exemplos em `scripts/manual-reference.ts`, execute `npm run docs:reference` e valide com `npm run docs:check`. A referência verifica seus exemplos contra os esquemas em uso. Para regravar as demonstrações, execute `npm run build` e `BROWSER_CHANNEL=chrome node --import tsx scripts/manual-capture.mts` com Chrome, FFmpeg e FFprobe instalados e as portas de teste livres. A gravação usa dados temporários de demonstração.
+
+## Verificação
 
 ```sh
 npm run lint
+npm run docs:check
 npm test
 npm run build
-```
-
-O teste de navegador sobe uma instalação isolada nas portas 43991 e 4100. Ele gera um MP4 temporário, opera o conector local via stdio, consulta via MCP HTTP e confere o mesmo resultado no painel. Use Chromium do Playwright ou o Google Chrome instalado.
-
-```sh
-npx playwright install chromium
 npm run test:browser
-# Com Google Chrome instalado:
-BROWSER_CHANNEL=chrome npm run test:browser
 ```
 
-Consulte o [guia do produto e índice técnico](docs/01-product-brief.md), o [roteiro](docs/11-implementation-roadmap.md) e as [decisões de lançamento](docs/12-decisions-and-risks.md). Consulte a [licença desta edição](LICENSE) e a [operação comercial](docs/assinaturas.md).
+O teste de navegador inicia serviços temporários. Use Chromium do Playwright ou configure `BROWSER_CHANNEL=chrome` para usar Google Chrome.

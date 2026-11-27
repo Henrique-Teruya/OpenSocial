@@ -5,8 +5,8 @@ O repositório separa `apps/web` (Next.js), `apps/api` (Fastify), `apps/worker` 
 ```mermaid
 flowchart LR
   B[Ponte no computador] --> REST
-  B --> C1[CLI do modelo selecionado]
-  B --> E[Renderização em Docker sem rede]
+  B --> C1[IA autorizada pelo usuário]
+  CLI[CLI distribuído com o desktop] --> REST
   UI[Chat e painel] --> REST[REST v1]
   A[Agente remoto] --> MCP[MCP HTTP]
   C[Codex local] --> L[Conector stdio]
@@ -27,19 +27,19 @@ O catálogo executável em `packages/core/operations.ts` gera `GET /api/v1/catal
 | Jornada manual | Ferramentas compartilhadas |
 |---|---|
 | Workspace, projetos e membros | `workspace_*`, `projects_*`, `members_*` |
-| Escolher modelos, instruções, conversar e retomar | `studio_connections`, `studio_pair_start`, `studio_disconnect`, `edit_tools_list` e `chats_*` |
+| Escolher modelos, instruções, conversar e retomar | `studio_connections`, `studio_pair_start`, `studio_disconnect` e `chats_*` |
 | Delegar e revogar | `agents_list`, `agents_create`, `agents_revoke` |
 | Conectar conta e acompanhar o retorno humano | `accounts_connect`, `accounts_connection_status`, `accounts_list`, `accounts_disconnect` |
 | Enviar, organizar, reproduzir e excluir arquivo | `media_begin`, PUT binário temporário, `media_list`, `media_preview`, `media_update`, `media_delete` |
-| Compor e programar | `publications_preview`, `publications_draft`, `publications_edit`, `publications_schedule`, `publications_cancel` |
+| Compor e programar | `publications_suggest_time`, `publications_preview`, `publications_draft`, `publications_edit`, `publications_schedule`, `publications_cancel` |
 | Calendário, detalhe e suporte | `publications_list`, `publications_get`, `publications_reconcile`, `audit_list` |
-| Consultar e exportar | `analytics_list`, `analytics_csv` |
+| Consultar e exportar | `analytics_overview`, `analytics_publication_counts`, `analytics_list`, `analytics_csv` |
 
 Navegação, tema e abertura de janelas são preferências de apresentação. O agente pode consultar os dados subjacentes. O conector local acrescenta `media_upload_file` para ler um arquivo na pasta explicitamente autorizada e transmiti-lo em streaming. O painel usa a mesma autorização de upload. O gateway limita e inspeciona o arquivo antes de persistir a mídia no armazenamento privado.
 
 ## Implantação
 
-Em Docker, PostgreSQL é a fonte de verdade, Redis/BullMQ dispara ciclos de trabalho, e SeaweedFS fornece o endpoint S3. Drizzle integra a autenticação. As operações editoriais usam SQL parametrizado para controlar locks, índices e transações de modo explícito. O desenvolvimento local usa PostgreSQL embutido via PGlite, diretório privado de arquivos e worker no processo da API. Essa configuração permite executar os testes sem uma conta social. O fluxo de produção e a matriz de evidências estão no [guia de testes](10-testing-strategy.md).
+O instalador desktop usa Tauri e inicia o serviço local com banco PGlite e biblioteca em disco. O perfil de servidor próprio encaminha as operações para a origem HTTPS escolhida. Em Docker, PostgreSQL é a fonte de verdade, Redis/BullMQ dispara ciclos de trabalho, e SeaweedFS fornece o endpoint S3. Drizzle integra a autenticação. As operações editoriais usam SQL parametrizado para controlar locks, índices e transações de modo explícito. O desenvolvimento local usa PostgreSQL embutido via PGlite, diretório privado de arquivos e worker no processo da API. Essa configuração permite executar os testes sem uma conta social. O fluxo de produção e a matriz de evidências estão no [guia de testes](10-testing-strategy.md).
 
 
 Pedidos administrativos que exigem o titular criam um registro persistente. O agente recebe `action_required`, ID e link para Configurações e consulta `handoffs_get` depois. O proprietário aceita ou recusa em `handoffs_resolve`. Quando a operação gera uma chave, somente a pessoa que a aprovou recebe esse resultado. A lista de ferramentas é gerada dos módulos em `packages/core/ops`; a autorização e a transação são aplicadas por `execute`.

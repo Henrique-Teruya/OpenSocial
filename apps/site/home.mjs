@@ -1,116 +1,80 @@
-const providers = [
-  { id: 'codex', name: 'ChatGPT', connection: 'via Codex', model: 'Padrão do Codex' },
-  { id: 'claude', name: 'Claude', connection: 'via Claude Code', model: 'Padrão do Claude' },
+import { installers, release } from './downloads.mjs'
+
+const doc = (id) => '/docs/pt-BR/' + id + '.html'
+const views = [
   {
-    id: 'antigravity',
-    name: 'Antigravity',
-    connection: 'via ponte local',
-    model: 'Padrão do Antigravity',
+    id: 'library',
+    name: 'Biblioteca',
+    title: 'Escolha o vídeo e seus destinos.',
+    text: 'Importe um arquivo pronto, organize por projeto e selecione as contas. Revise a legenda, as hashtags e as opções específicas de cada rede.',
+    alt: 'Biblioteca do OpenSocial com os arquivos de vídeo do projeto',
+    guide: 'Usar a biblioteca',
+  },
+  {
+    id: 'calendar',
+    name: 'Calendário',
+    title: 'Reserve um horário para cada conta.',
+    text: 'O agendamento sugere o melhor horário por padrão. Confira a origem da sugestão e o fuso, escolha outra data ou publique na hora. Acompanhe o envio em cada destino.',
+    alt: 'Calendário do estúdio com as publicações distribuídas por dia',
+    guide: 'Consultar o calendário',
+  },
+  {
+    id: 'analytics',
+    name: 'Analytics',
+    title: 'Veja quais vídeos trouxeram resultado.',
+    text: 'Compare visualizações, curtidas e comentários por rede, conta e período. Acompanhe a evolução dos seguidores ou inscritos desde a primeira coleta autorizada e exporte as medições em CSV.',
+    alt: 'Painel de analytics com a evolução dos vídeos e a comparação por rede',
+    guide: 'Ler as métricas',
   },
 ]
-const series = [
-  { name: 'Visualizações', values: [280, 1240, 3960, 5680] },
-  { name: 'Curtidas', values: [12, 76, 138, 184] },
-  { name: 'Minutos assistidos', values: [27, 108, 382, 610] },
-]
-const moments = ['1 hora', '24 horas', '7 dias', '30 dias']
-const fmt = new Intl.NumberFormat('pt-BR', { useGrouping: true })
-function report(metric, index) {
-  return `<figure class="report" data-series="${index}" ${index ? 'hidden' : ''}>
-    <figcaption>${metric.name} <small>por momento da coleta</small></figcaption>
-    <ol class="chart">${metric.values.map((value, i) => `<li><div class="column" style="--height:${(value / Math.max(...metric.values)) * 100}%"><b>${fmt.format(value)}</b><i aria-hidden="true"></i></div><span>${moments[i]}</span></li>`).join('')}</ol>
-  </figure>`
+function downloads() {
+  return installers
+    .map(
+      ({ platform, chip, file, size, support, hash }) => `<article class="package">
+    <div><p class="platform">${platform}</p><h3>${chip}</h3></div><p>${support}</p>
+    <a class="file-link" href="${release}/${file}" aria-label="Baixar para ${platform} ${chip}">Baixar .${file.split('.').at(-1)} <span>${size} ↓</span></a>
+    <details><summary>Conferir SHA-256</summary><code>${hash}</code></details>
+  </article>`,
+    )
+    .join('')
 }
-export function landing({ base, app, interest }) {
-  const assets = base + 'assets/'
+export function landing(base) {
   return `<main id="conteudo">
     <section class="hero bound" aria-labelledby="headline">
-      <div class="intro"><p class="kicker">Estúdio de vídeo e redes sociais</p>
-        <h1 id="headline">Edite vídeos<br>com a <em>sua IA.</em></h1>
-        <p>Use os modelos que você já conhece para editar vídeos em uma conversa. Organize as versões, planeje os posts e acompanhe os resultados no mesmo estúdio.</p>
-        <div class="actions"><a class="cta" href="#assinatura">Ver assinatura</a><a class="demo-link" href="#estudio">Explorar recursos</a></div>
+      <div class="intro"><p class="kicker">OpenSocial Desktop</p>
+        <h1 id="headline">Seus vídeos no <em>calendário.</em></h1>
+        <p>Escolha um vídeo pronto. Sua IA prepara a legenda, encontra um horário para cada conta e mostra como o post se saiu.</p>
+        <div class="actions"><a class="cta" href="#instalacao">Baixar o aplicativo <span aria-hidden="true">↓</span></a><a class="text-link" href="#estudio">Explorar recursos</a></div>
+        <p class="availability">Versão de teste 0.1.0 para macOS e Linux</p>
       </div>
-      <figure class="film-console">
-        <figcaption><strong><i aria-hidden="true"></i> Entre Picos</strong><span>Filme de exemplo · 8 s</span></figcaption>
-        <video id="filme" controls playsinline preload="metadata" poster="${assets}entre-picos-capa.webp" width="1120" height="630" aria-label="Exemplo de edição sem áudio. Um trilheiro ao amanhecer, um corte para a serra e os títulos Entre picos, Antes do sol e Acima das nuvens."><source src="${assets}entre-picos.mp4" type="video/mp4"><source src="${assets}entre-picos.webm" type="video/webm"><a href="${assets}entre-picos.mp4">Abrir o filme de exemplo</a></video>
-        <div class="film-timeline">
-          <div class="film-ruler" aria-hidden="true"><span>00:00</span><span>00:04</span><span>00:08</span></div>
-          <div class="film-tracks" aria-hidden="true"><span></span><span></span><span></span></div>
-          <div class="film-file"><span>entre-picos.mp4</span><span>Versão final</span></div>
-        </div>
+      <figure class="post-example">
+        <div class="example-top"><span>Prévia de publicação</span><span>Exemplo</span></div>
+        <video width="960" height="540" controls playsinline preload="none" aria-label="Reproduzir o vídeo de exemplo Entre Picos" poster="${base}assets/entre-picos-capa.webp"><source src="${base}assets/entre-picos.mp4" type="video/mp4"></video>
+        <figcaption><div><span class="file-name">Entre Picos</span><span>Reel do Instagram</span></div><div class="slot"><span class="slot-dot"></span><strong>Agendado</strong><span>Sex · 18h</span></div></figcaption>
       </figure>
     </section>
-    <section class="features bound" id="estudio" aria-labelledby="features-heading">
-      <div class="features-head">
-        <h2 id="features-heading">Do corte à publicação</h2>
-        <nav class="feature-index" aria-label="Recursos do estúdio">
-          <a href="#edicao">Edição</a><a href="#modelos">Modelos de IA</a><a href="#calendario">Calendário</a><a href="#insights">Insights</a>
-        </nav>
-      </div>
-      <div class="feature-grid">
-
-    <section class="chapter editing" id="edicao">
-      <div class="chapter-copy"><p class="kicker">Edição de vídeo</p><h3>Peça o corte. Assista à versão.</h3>
-        <p>Arraste seus vídeos, fotos e áudios para a conversa. Diga onde cortar, qual cena deve abrir o vídeo e quando o título deve entrar. O modelo usa as ferramentas do estúdio e devolve um arquivo que você pode reproduzir ali mesmo.</p>
-        <p>Quer mudar o ritmo? Peça outra versão no mesmo chat. O material original e os cortes anteriores ficam à mão para comparar antes de publicar.</p>
-        <details><summary>Como usar estilos e dublagem</summary><p>Digite @ no chat para incluir instruções no pedido. A tipografia cinética destaca palavras no ritmo da fala. Para dublar, escolha o idioma e forneça um áudio de referência com autorização de uso. A dublagem depende dos recursos de voz instalados na ponte de edição.</p></details>
-      </div>
-      <div class="cut-sheet">
-        <div class="demo-head"><strong>Mesa de edição</strong><span>Projeto de exemplo</span></div>
-        <div class="contact-sheet">
-          <figure><img src="${assets}trilha-ao-amanhecer.jpg" width="1360" height="765" alt="Trilheiro a caminho do cume" loading="lazy"><figcaption>trilha.jpg</figcaption></figure>
-          <figure><img src="${assets}entre-picos.jpg" width="1400" height="608" alt="As cristas da serra vistas entre nuvens" loading="lazy"><figcaption>serra.jpg</figcaption></figure>
-        </div>
-        <div class="brief"><span>Seu pedido no chat</span><blockquote>“Abra com a trilha, corte para a serra e termine com ‘Acima das nuvens’. Quero um teaser de oito segundos.”</blockquote></div>
-        <a class="file-link" href="#filme"><b aria-hidden="true">▶</b> Ver o filme deste exemplo</a>
+    <section class="workflow" id="estudio"><div class="bound section-space">
+      <div class="section-heading"><h2>Da biblioteca ao resultado.</h2><p>Explore as telas do estúdio.</p></div>
+      <div class="view-nav" aria-label="Telas do estúdio">${views.map((v) => `<a href="#view-${v.id}">${v.name}</a>`).join('')}</div>
+      ${views.map((v) => `<article class="product-view" id="view-${v.id}"><div><h3>${v.title}</h3><p>${v.text}</p><a class="text-link" href="${doc(v.id)}">${v.guide} <span aria-hidden="true">↗</span></a></div><a class="screen" href="${doc(v.id)}" aria-label="${v.guide}"><img width="1280" height="800" loading="lazy" src="/docs/media/${v.id}.webp" alt="${v.alt}"></a></article>`).join('')}
+    </div></section>
+    <section class="assist bound section-space" id="agentes"><div class="section-heading"><p class="kicker">Chat e agentes</p><h2>Peça no chat.<br>Revise no estúdio.</h2><p>Conecte sua conta ChatGPT para conversar no aplicativo. Peça dados de um período ou uma proposta com vídeo, conta, texto e horário para revisar.</p><a class="text-link" href="${doc('chat')}">Conhecer o chat <span aria-hidden="true">↗</span></a></div>
+      <div class="agent-guides">
+        <article><h3>Oito skills de TikTok incluídas</h3><p>Sua IA pode consultar guias de legendas e hashtags, planejamento, audiência, tendências, ganchos, perfil, reaproveitamento e revisão de texto. Eles acompanham o instalador e ficam disponíveis offline.</p><a href="${doc('skills')}">Explorar as skills</a></article>
+        <article><h3>O mesmo estúdio pelo terminal</h3><p>O comando <code>opensocial</code> acompanha o app. Use o terminal ou conecte Codex, Claude Code e Antigravity via MCP. Você escolhe as contas e ações permitidas.</p><pre aria-label="Exemplo de configuração do Codex"><code>opensocial login
+opensocial agents setup codex</code></pre><a href="${doc('agents')}">Abrir o manual de agentes</a> <span aria-hidden="true">·</span> <a href="${doc('campaign')}">Agendar em lote</a></article>
       </div>
     </section>
-
-    <section class="chapter models" id="modelos">
-      <div class="chapter-copy"><p class="kicker">Provedores e modelos</p><h3>Escolha a IA para cada edição.</h3>
-        <p>Conecte ChatGPT via Codex, Claude ou Antigravity em Configurações. A ponte de edição no seu computador identifica os modelos disponíveis nas suas contas e reúne as opções no seletor do chat.</p>
-        <p>Escolha quem vai executar cada pedido. O modelo recebe a mídia e suas instruções, pode aplicar cortes, compor texto na imagem e renderizar o resultado. Ao conectar outro provedor, os modelos dele também entram na lista.</p>
-      </div>
-      <div class="model-console">
-        <div class="demo-head"><strong>Seletor do chat</strong><span>Simulação</span></div>
-        <fieldset class="provider-picker"><legend>Experimente combinar provedores</legend>${providers.map((p, i) => `<label><input type="checkbox" value="${p.id}" data-model="${p.model}" ${i === 0 ? 'checked' : ''}><span><b>${p.name}</b><small>${p.connection}</small></span></label>`).join('')}</fieldset>
-        <div class="select-model"><label for="model-choice">Modelo para esta edição</label><select id="model-choice"><option value="codex">${providers[0].model}</option></select><small aria-live="polite" id="model-count">1 provedor selecionado</small></div>
-        <p class="demo-note">A simulação mostra uma opção por provedor. No seu estúdio, a lista vem das contas conectadas.</p>
-      </div>
-    </section>
-
-    <section class="chapter planning" id="calendario">
-      <div class="chapter-copy"><p class="kicker">Calendário editorial</p><h3>Agende a versão que você aprovou.</h3>
-        <p>Escolha a versão final na biblioteca, escreva a legenda e confira a prévia de cada destino. Você pode guardar o rascunho ou marcar dia, hora e fuso para publicar em uma conta habilitada.</p>
-        <p>No calendário, acompanhe o que já saiu e o que ainda precisa de revisão. Cada conta tem seu próprio status. Se um envio pedir atenção, você sabe qual publicação abrir.</p>
-      </div>
-      <figure class="agenda"><figcaption class="demo-head"><strong>Calendário da campanha</strong><span>Semana de exemplo</span></figcaption>
-        <div class="agenda-heading"><span>Entre Picos</span><strong>23–29 nov.</strong></div>
-        <ol>
-          <li><time datetime="2026-11-23T09:00">SEG <b>23</b></time><div><small>09h00 · YouTube</small><strong>O teaser da trilha</strong></div><span class="state published">Publicado</span></li>
-          <li><time datetime="2026-11-25T18:30">QUA <b>25</b></time><div><small>18h30 · YouTube</small><strong>Bastidores do corte</strong></div><span class="state scheduled">Agendado</span></li>
-          <li><div class="draft-date">A definir</div><div><small>YouTube</small><strong>O filme completo</strong></div><span class="state">Rascunho</span></li>
-        </ol>
-      </figure>
-    </section>
-
-    <section class="chapter insights" id="insights">
-      <div class="chapter-copy"><p class="kicker">Insights por publicação</p><h3>Veja o que acontece depois do play.</h3>
-        <p>Abra os resultados do vídeo e acompanhe como as visualizações evoluem da primeira hora ao primeiro mês. No YouTube, consulte também curtidas, comentários, compartilhamentos e minutos assistidos quando o canal disponibilizar os dados.</p>
-        <p>Filtre por projeto, conta, rede ou período. Use o ranking de visualizações para escolher quais vídeos rever com a equipe e exporte a seleção em CSV para montar seu relatório.</p>
-      </div>
-      <div class="analytics-demo"><div class="demo-head"><strong>O teaser da trilha</strong><span>Dados ilustrativos</span></div>
-        <label class="metric-select">Métrica do YouTube <select id="metric-choice">${series.map((s, i) => `<option value="${i}">${s.name}</option>`).join('')}</select></label>
-        <div aria-live="polite">${series.map(report).join('')}</div>
-      </div>
-    </section>
-      </div>
-    </section>
-
-    <section class="networks bound" id="redes"><div class="section-heading"><p class="kicker">Contas conectadas</p><h2>Entre com a conta da própria rede.</h2><p>A Seele 7th cuida do cadastro do aplicativo. Quando uma rede está disponível, basta escolher Conectar no estúdio e autorizar o acesso na plataforma.</p></div>
-      <dl><div><dt>YouTube</dt><dd>Envio de vídeos e métricas em teste com canais autorizados.</dd></div><div><dt>Instagram</dt><dd>Conexão de contas profissionais em preparação.</dd></div><div><dt>TikTok</dt><dd>Conexão de perfil em preparação. Publicação direta ainda indisponível.</dd></div></dl>
-    </section>
-    <section class="plan-wrap" id="assinatura"><div class="plan bound"><div><p class="kicker">Assinatura mensal</p><h2>OpenSocial Estúdio</h2><p>Um só espaço para reunir os modelos da equipe, editar os materiais da campanha, organizar o calendário e consultar resultados. Você conecta suas próprias contas de IA.</p></div>
-      <div class="price"><span><small>R$</small> 100</span><strong>por estúdio / mês</strong><a class="cta" href="${app ? app + '?assinatura=1' : interest}">${app ? 'Consultar assinatura' : 'Solicitar acesso'}</a><small>${app ? 'Cobrança recorrente pela Stripe.' : 'Abertura por etapas. Solicitar acesso é gratuito.'}</small></div></div></section>
-    </main><script type="module" src="${assets}studio-demo.js"></script>`
+    <section class="installation" id="instalacao"><div class="bound section-space">
+      <div class="section-heading"><p class="kicker">Download · Versão de teste 0.1.0</p><h2>Instale o OpenSocial.</h2><p>Escolha o pacote do seu computador. Cada um inclui o aplicativo, o CLI, o serviço local, as skills e o manual.</p></div>
+      <div class="packages">${downloads()}</div>
+      <p class="compat">No Mac, veja o chip em  → Sobre Este Mac. Os dois pacotes de teste ainda não têm assinatura Developer ID nem notarização da Apple. A versão para Windows ainda não tem instalador público.</p>
+      <div class="download-help"><a href="${doc('start')}">Guia de instalação</a><a href="${release}/OpenSocial-0.1.0-source.tar.gz">Código desta versão · AGPL-3.0</a></div>
+    </div></section>
+    <section class="questions bound section-space"><div class="section-heading"><h2>Antes de publicar.</h2><p>Sobre horários, contas e a fila local.</p></div><div>
+      <details open><summary>Como o melhor horário é escolhido?</summary><p>O calendário evita horários ocupados. No Instagram e no TikTok, a sugestão usa o histórico autorizado quando há ao menos três vídeos comparáveis na mesma faixa horária nos últimos 90 dias. O YouTube usa as preferências da conta. Sem histórico suficiente nem preferências, a sugestão inicial é às 18h no seu fuso.</p><a href="${doc('publish')}">Ver como o agendamento funciona</a></details>
+      <details><summary>Preciso deixar o computador ligado?</summary><p>O serviço continua após fechar a janela. Para enviar no horário, o computador precisa estar ligado e conectado. Um envio que ainda não começou e atrasou mais de cinco minutos volta para revisão. Para manter a fila ativa com o computador desligado, use uma instalação em servidor próprio.</p><a href="${doc('start')}">Configurar a instalação</a></details>
+      <details><summary>Quais redes posso testar?</summary><p>O estúdio tem fluxos para YouTube, Instagram profissional e TikTok. Você pode experimentar o ciclo com contas de simulação. As conexões oficiais estão em homologação. Para publicar de verdade, a instalação precisa de uma integração habilitada e das permissões da rede. Também é possível configurar credenciais próprias aprovadas.</p><p>No TikTok, o titular escolhe a privacidade e confirma cada vídeo. Em campanhas, confira a prévia e acompanhe o resultado de cada destino.</p><a href="${doc('accounts')}">Conectar uma conta</a></details>
+    </div></section>
+  </main><script type="module" src="${base}assets/views.js"></script>`
 }

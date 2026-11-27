@@ -13,14 +13,14 @@ O Firecrawl capturou a página inicial do 21st.dev em desktop com viewport de 14
 | Texto e texto secundário | `#172034` e `#526074` | Títulos, rótulos e descrições                |
 | Divisórias               | `#d8dde5`             | Bordas de cartões, navegação e grupos        |
 | Ação e seleção           | `#b73346` e `#f8e8ea` | Botões primários, links, foco e seleção      |
-| Superfície escura        | `#17243a`             | Filme, assinatura e ilustração de acesso     |
+| Superfície escura        | `#17243a`             | Prévia, downloads e ilustração de acesso     |
 | Raios                    | 8, 12 e 20 px         | Controles, painéis e contêineres em destaque |
 
 DM Sans é a família de interface e dos títulos. Títulos têm peso 700, entrelinha próxima de 1 e espaçamento compacto. Números de calendário e métricas usam algarismos tabulares onde o alinhamento facilita a leitura. Escolhas de cor, tipografia e escala pertencem à implementação do OpenSocial.
 
 ## Layout e componentes
 
-- **Página pública.** A apresentação é assimétrica, com a proposta à esquerda e o filme reproduzível à direita. A linha do tempo usa fotogramas de _Entre Picos_, junto ao nome e à duração do arquivo. A seção de recursos reúne edição, modelos, calendário e insights em uma grade de duas colunas. As demonstrações usam os controles, dados ilustrativos e mídias do próprio projeto.
+- **Página pública.** O vídeo pronto de _Entre Picos_ aparece em uma prévia de publicação, com destino, estado e horário ilustrativos. As abas Biblioteca, Calendário e Analytics mostram telas do produto. A seção de downloads identifica o sistema, a arquitetura e os testes de cada instalador.
 - **Estúdio.** A navegação lateral usa uma superfície neutra, com destaque vermelho para a seção ativa e para a ação de criar conversa. Conteúdo e formulários usam painéis de superfície sólida. O tema escuro redefine fundo, bordas, texto, seleção e foco por meio das variáveis do estúdio.
 - **Telas estreitas.** A página pública passa para uma coluna a partir de 780 px. Os links de recursos podem ocupar mais de uma linha. O estúdio usa menu lateral recolhível a partir de 700 px. Controles interativos exibem contorno ao receber foco pelo teclado.
 

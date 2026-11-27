@@ -30,7 +30,7 @@ define(
       await q.query(
         'SELECT ' +
           publicMedia +
-          " FROM media WHERE workspace_id=$1 AND status NOT IN ('deleted','studio_staged') AND ($2::text IS NULL OR project_id=$2) AND name ILIKE $3 ORDER BY created_at DESC,id LIMIT $4 OFFSET $5",
+          " FROM media WHERE workspace_id=$1 AND status<>'deleted' AND ($2::text IS NULL OR project_id=$2) AND name ILIKE $3 ORDER BY created_at DESC,id LIMIT $4 OFFSET $5",
         [w, i.projectId ?? null, '%' + i.search + '%', i.limit, i.offset],
       )
     ).map((r) => ({ ...r, thumbnail: r.metadata?.thumbnail ? thumbUrl(r.id) : null })),
@@ -77,8 +77,6 @@ define(
       (await q.query('SELECT id FROM publication_groups WHERE media_id=$1 LIMIT 1', [i.id])).length
     )
       throw new Fault('in_use', 'O vídeo está vinculado a uma publicação.', 409)
-    if ((await q.query('SELECT 1 FROM edit_assets WHERE media_id=$1 LIMIT 1', [i.id])).length)
-      throw new Fault('in_use', 'Esta mídia faz parte do histórico de uma conversa.', 409)
     return one(
       q,
       "UPDATE media SET status='deleted',ticket=null WHERE workspace_id=$1 AND id=$2 RETURNING id,status",

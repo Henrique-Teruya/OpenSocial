@@ -10,6 +10,9 @@ import { initSecret, uid, hash } from '../packages/core/config.ts'
 import { initStorage } from '../packages/storage/index.ts'
 import { api } from '../apps/api/server.ts'
 import { tick } from '../apps/worker/engine.ts'
+import { collectAudience } from '../apps/worker/audience.ts'
+import { queueMissingMetrics } from '../apps/worker/metrics.ts'
+import { studioScopes } from '../packages/core/access.ts'
 import { operations } from '../packages/core/operations.ts'
 import { mcpServer } from '../packages/core/mcp.ts'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -160,6 +163,15 @@ test('arquivo real, reprodução parcial, validação e confirmação independen
   const [a, b] = draft.publications
   const headers = { authorization: 'Bearer ' + credential }
   assert.equal((await post('publications_get', { id: b.id }, headers)).statusCode, 403)
+  const emptyCounts = { views: null, likes: null, comments: null }
+  assert.equal(
+    (await post('analytics_publication_counts', { publicationId: b.id }, headers)).statusCode,
+    403,
+  )
+  assert.deepEqual(await ok('analytics_publication_counts', { publicationId: a.id }, headers), {
+    ...emptyCounts,
+    state: 'not_published',
+  })
   const action = { id: a.id, version: 1, timezone: 'America/Sao_Paulo' }
   await ok('publications_schedule', action, headers, 'intenção-1')
   await ok('publications_schedule', action, headers, 'intenção-1')
@@ -176,6 +188,10 @@ test('arquivo real, reprodução parcial, validação e confirmação independen
   const final = await ok('publications_get', { id: a.id }, headers)
   assert.equal(final.status, 'confirmed')
   assert.equal(final.remote_id, 'sim-' + a.id)
+  assert.deepEqual(await ok('analytics_publication_counts', { publicationId: a.id }, headers), {
+    ...emptyCounts,
+    state: 'unavailable',
+  })
   assert.equal((await ok('publications_get', { id: b.id })).status, 'cancelled')
   assert.equal((await ok('analytics_list', { publicationId: a.id }))[0].availability, 'pending')
   await db.query("UPDATE jobs SET due_at=now() WHERE publication_id=$1 AND kind='1h'", [a.id])
@@ -206,6 +222,62 @@ test('revogação antes do horário interrompe o trabalho e separa workspaces', 
   )
   assert.equal(r.statusCode, 404)
 })
+test('conexões usam as contas atuais e futuras e os limites do titular valem para trabalhos já agendados', async () => {
+  const g = await ok('agents_create', { name: 'Integração sem configuração' })
+  const api = { authorization: 'Bearer ' + g.credential }
+  const restricted = await ok('agents_create', {
+    name: 'Auditoria',
+    scopes: ['read'],
+    accounts: [acct],
+    days: 1,
+  })
+  const ro = { authorization: 'Bearer ' + restricted.credential }
+  const connection = () => ok('agents_connection', {}, api)
+  const initial = await connection()
+  assert.deepEqual(initial.scopes, studioScopes)
+  assert.equal(initial.accounts, null)
+  assert.equal(initial.expiresAt, null)
+  const future = (await ok('accounts_simulate', { name: 'Conta posterior à conexão' })).id
+  assert.ok((await ok('accounts_list', {}, api)).some((r: any) => r.id === future))
+  const draft = await ok(
+    'publications_draft',
+    { mediaId: media, targets: [{ accountId: future }] },
+    api,
+  )
+  const id = draft.publications[0].id
+  await ok('publications_schedule', { id, version: 1, timezone: 'UTC' }, api)
+  try {
+    await ok('workspace_integration_limits', { scopes: ['read', 'publish'], accounts: [acct] })
+    assert.deepEqual((await connection()).accounts, [acct])
+    assert.deepEqual(
+      (await ok('accounts_list', {}, api)).map((r: any) => r.id),
+      [acct],
+    )
+    assert.equal((await post('publications_get', { id }, api)).statusCode, 403)
+    assert.equal(
+      (await post('workspace_integration_limits', { scopes: null, accounts: null }, api))
+        .statusCode,
+      403,
+    )
+    assert.equal(await tick(db), true)
+    const held = await ok('publications_get', { id })
+    assert.equal(held.status, 'action_required')
+    assert.equal(held.remote_id, null)
+    await ok('workspace_integration_limits', { scopes: [], accounts: [] })
+    assert.equal((await post('accounts_list', {}, api)).statusCode, 403)
+    assert.deepEqual((await connection()).scopes, [])
+  } finally {
+    await ok('workspace_integration_limits', { scopes: null, accounts: null })
+  }
+  assert.deepEqual((await connection()).scopes, studioScopes)
+  const audit = await ok('agents_connection', {}, ro)
+  assert.deepEqual(audit.accounts, [acct])
+  assert.deepEqual(audit.scopes, ['read'])
+  assert.ok(audit.expiresAt)
+  await ok('agents_revoke', { id: g.id })
+  assert.equal((await post('agents_connection', {}, api)).statusCode, 401)
+})
+
 test('consentimento OAuth com PKCE emite delegação de uso único e restrita', async () => {
   const redirect = 'http://127.0.0.1:9555/callback'
   const client = (
@@ -225,11 +297,27 @@ test('consentimento OAuth com PKCE emite delegação de uso único e restrita', 
       code_challenge_method: 'S256',
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     }
+  const { scope: _scope, ...defaultParams } = params
+  const preview = await app.inject({
+    method: 'POST',
+    url: '/api/oauth/consent/preview',
+    headers: actorHeaders(),
+    payload: defaultParams,
+  })
+  assert.deepEqual(preview.json().scopes, studioScopes)
+  assert.equal(preview.json().validForHours, null)
+  const overreach = await app.inject({
+    method: 'POST',
+    url: '/api/oauth/consent',
+    headers: actorHeaders(),
+    payload: { params, approve: true, scopes: ['read', 'publish'] },
+  })
+  assert.equal(overreach.json().code, 'invalid_scope')
   const consent = await app.inject({
     method: 'POST',
     url: '/api/oauth/consent',
     headers: actorHeaders(),
-    payload: { params, accounts: [acct], approve: true },
+    payload: { params, accounts: [acct], days: 1, approve: true },
   })
   assert.equal(consent.statusCode, 200, consent.body)
   const callback = new URL(consent.json().url)
@@ -251,6 +339,7 @@ test('consentimento OAuth com PKCE emite delegação de uso único e restrita', 
   assert.ok((await exchange({ ...body, code_verifier: 'b'.repeat(48) })).statusCode >= 400)
   const access = await exchange(body)
   assert.equal(access.statusCode, 200, access.body)
+  assert.ok(access.json().expires_in > 0 && access.json().expires_in <= 86400)
   assert.ok((await exchange(body)).statusCode >= 400)
   assert.equal(
     (await ok('workspace_get', {}, { authorization: 'Bearer ' + access.json().access_token }))
@@ -309,106 +398,117 @@ test('entrada na equipe exige posse do convite e sessão da conta indicada', asy
   )
 })
 
-test('chat guarda Markdown e versões, cancela a execução antiga e isola a credencial da ponte', async () => {
-  const { writeFile, mkdir } = await import('node:fs/promises')
-  const folder = resolve(dir, 'tools')
-  await mkdir(folder)
-  const doc = resolve(folder, 'meu-estilo.md')
-  await writeFile(doc, '# Meu estilo\n\nUse letras azuis.')
-  process.env.OPENSOCIAL_TOOLS_DIR = folder
-  try {
-    const bridge = (
-      await ok('agents_create', { name: 'Ponte', accounts: [], scopes: ['render'], days: 2 })
-    ).credential
-    const headers = { authorization: 'Bearer ' + bridge }
-    const run = await ok(
-      'chats_send',
-      {
-        projectId: project,
-        prompt: 'Edite o arquivo',
-        provider: 'codex',
-        mediaIds: [media],
-        toolIds: ['meu-estilo'],
-      },
-      undefined,
-      'chat-unique',
-    )
-    const repeated = await ok(
-      'chats_send',
-      {
-        projectId: project,
-        prompt: 'Edite o arquivo',
-        provider: 'codex',
-        mediaIds: [media],
-        toolIds: ['meu-estilo'],
-      },
-      undefined,
-      'chat-unique',
-    )
-    assert.equal(run.id, repeated.id)
-    await writeFile(doc, '# Meu estilo\n\nAgora em vermelho.')
-    assert.match((await ok('edit_tools_list'))[0].body, /vermelho/)
-    assert.equal((await post('chats_list', {}, headers)).statusCode, 403)
-    const poll = async () => {
-      const r = await app.inject({
-        method: 'POST',
-        url: '/api/studio/poll',
-        headers,
-        payload: { providers: ['codex'] },
-      })
-      assert.equal(r.statusCode, 200, r.body)
-      return r.json().run
-    }
-    const first = await poll()
-    assert.equal(first.id, run.id)
-    assert.match(first.history[0].tools[0].body, /azuis/)
-    assert.equal(await poll(), null)
-    assert.equal((await ok('studio_status'))[0].provider, 'codex')
-    await ok('chats_cancel', { id: run.id })
-    await ok('chats_retry', { id: run.id })
-    const next = await poll()
-    const request = (lease: string, mediaId: string) =>
-      app.inject({
-        method: 'GET',
-        url: '/api/studio/' + run.id + '/input/' + mediaId,
-        headers: { ...headers, 'x-studio-lease': lease },
-      })
-    assert.equal((await request(first.lease, media)).statusCode, 404)
-    assert.equal((await request(next.lease, uid())).statusCode, 404)
-    assert.equal((await request(next.lease, media)).statusCode, 200)
-    const assigned = { ...headers, 'x-studio-lease': next.lease }
-    const upload = await app.inject({
-      method: 'PUT',
-      url: '/api/studio/' + run.id + '/output?name=versao.mp4',
-      headers: { ...assigned, 'content-type': 'application/octet-stream' },
-      payload: mp4,
-    })
-    assert.equal(upload.statusCode, 200, upload.body)
-    const out = upload.json().id
-    assert.equal((await post('media_preview', { id: out })).statusCode, 404)
-    const finish = await app.inject({
-      method: 'POST',
-      url: '/api/studio/' + run.id + '/finish',
-      headers: assigned,
-      payload: { status: 'completed', reply: 'Edição pronta.', outputs: [out] },
-    })
-    assert.equal(finish.statusCode, 200, finish.body)
-    const chat = await ok('chats_get', { id: run.chatId })
-    assert.equal(chat.runs[0].assets.length, 2)
-    assert.equal((await post('media_delete', { id: out })).statusCode, 409)
-    await ok('chats_send', { chatId: run.chatId, provider: 'codex', prompt: 'Diminua as letras.' })
-    const revision = await poll()
-    assert.equal(revision.history[0].assets.find((m: any) => m.direction === 'output').id, out)
-    await db.query("UPDATE edit_runs SET lease_until=now()-interval '1 second' WHERE id=$1", [
-      revision.id,
-    ])
-    assert.equal((await ok('chats_get', { id: run.chatId })).runs[1].status, 'interrupted')
-    await ok('chats_retry', { id: revision.id })
-  } finally {
-    delete process.env.OPENSOCIAL_TOOLS_DIR
+test('chat consulta dados com a identidade do usuário e devolve proposta sem publicar', async () => {
+  const { linkProof } = await import('../packages/core/studio-link.ts')
+  const { ticket } = await ok('studio_pair_start', { provider: 'codex' })
+  const connected = await app.inject({
+    method: 'POST',
+    url: '/api/studio/link',
+    payload: {
+      ticket,
+      proof: linkProof(ticket),
+      models: [{ id: 'fixture', name: 'Modelo de teste' }],
+    },
+  })
+  assert.equal(connected.statusCode, 200, connected.body)
+  const headers = { authorization: 'Bearer ' + connected.json().credential }
+  const args = {
+    provider: 'codex',
+    model: 'fixture',
+    projectId: project,
+    prompt: 'Agende este vídeo',
   }
+  const run = await ok('chats_send', args, undefined, 'chat-unique')
+  assert.equal((await ok('chats_send', args, undefined, 'chat-unique')).id, run.id)
+  const poll = async () => {
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/studio/poll',
+      headers,
+      payload: { providers: ['codex'] },
+    })
+    assert.equal(r.statusCode, 200, r.body)
+    return r.json().run
+  }
+  const first = await poll()
+  assert.equal(first.id, run.id)
+  assert.equal(await poll(), null)
+  assert.equal((await post('projects_list', {}, headers)).statusCode, 403)
+  const query = (lease: string, name: string, args: Record<string, unknown>) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/studio/' + run.id + '/query',
+      headers: { ...headers, 'x-studio-lease': lease },
+      payload: { name, args },
+    })
+  assert.equal((await query(first.lease, 'publications_schedule', {})).statusCode, 403)
+  await ok('chats_cancel', { id: run.id })
+  await ok('chats_retry', { id: run.id })
+  const next = await poll()
+  assert.equal((await query(first.lease, 'accounts_list', {})).statusCode, 404)
+  const accounts = await query(next.lease, 'accounts_list', {})
+  assert.equal(accounts.statusCode, 200, accounts.body)
+  const before = await db.query('SELECT count(*) AS count FROM publications')
+  const finish = await app.inject({
+    method: 'POST',
+    url: '/api/studio/' + run.id + '/finish',
+    headers: { ...headers, 'x-studio-lease': next.lease },
+    payload: {
+      status: 'answered',
+      reply: 'Confira a proposta.',
+      proposals: [
+        {
+          mediaId: media,
+          caption: 'Um vídeo pronto',
+          hashtags: ['teste'],
+          targets: [{ accountId: acct }],
+          mode: 'best',
+        },
+      ],
+    },
+  })
+  assert.equal(finish.statusCode, 200, finish.body)
+  assert.equal((await ok('chats_get', { id: run.chatId })).runs[0].proposals[0].mediaId, media)
+  assert.deepEqual(await db.query('SELECT count(*) AS count FROM publications'), before)
+  assert.equal(
+    (await app.inject({ method: 'PUT', url: '/api/studio/' + run.id + '/output', headers }))
+      .statusCode,
+    404,
+  )
+  const reviewed = {
+    index: 0,
+    accountId: acct,
+    caption: 'Texto confirmado',
+    hashtags: [],
+    options: {},
+    mode: 'now',
+    timezone: 'America/Sao_Paulo',
+  }
+  assert.equal(
+    (
+      await post('chats_confirm', {
+        id: run.id,
+        posts: [{ ...reviewed, mode: 'schedule', at: '2000-01-01T12:00:00Z' }],
+      })
+    ).statusCode,
+    400,
+  )
+  assert.deepEqual(await db.query('SELECT count(*) AS count FROM publications'), before)
+  const approved = await ok('chats_confirm', { id: run.id, posts: [reviewed] })
+  assert.equal(approved.publications.length, 1)
+  const scheduled = await ok('publications_get', { id: approved.publications[0] })
+  assert.equal(scheduled.status, 'scheduled')
+  assert.deepEqual(
+    (await ok('chats_confirm', { id: run.id, posts: [reviewed] })).publications,
+    approved.publications,
+  )
+  assert.deepEqual(
+    (await ok('chats_get', { id: run.chatId })).runs[0].confirmed_posts,
+    approved.publications,
+  )
+  await ok('publications_cancel', { id: scheduled.id, version: scheduled.version })
+  await ok('studio_disconnect', { provider: 'codex' })
 })
-
 test('ingestão identifica imagem, áudio e vídeo e preserva a publicação exclusiva de vídeo', async () => {
   for (const [ext, kind, format] of [
     ['png', 'image', 'image/png'],
@@ -462,13 +562,22 @@ test('ingestão identifica imagem, áudio e vídeo e preserva a publicação exc
   }
 })
 
-test('um botão por rede usa as credenciais do workspace e o callback oficial', async () => {
+test('contas usam as credenciais do workspace e os retornos OAuth configurados', async () => {
   const original = globalThis.fetch,
-    saved = process.env.PUBLIC_URL
-  const base = 'https://localhost:3000'
+    saved = process.env.PUBLIC_URL,
+    previousRelay = process.env.LOCAL_SOCIAL_CALLBACK_ORIGIN
+  const base = 'http://localhost:3000',
+    relay = 'https://opensocial.example.test'
   process.env.PUBLIC_URL = base
+  process.env.LOCAL_SOCIAL_CALLBACK_ORIGIN = relay
   const headers = { cookie, origin: base }
   try {
+    const tool = await ok(
+      'agents_create',
+      { name: 'Ferramenta conectada antes das redes' },
+      headers,
+    )
+    const toolHeaders = { authorization: 'Bearer ' + tool.credential }
     const providers = ['youtube', 'instagram', 'tiktok'] as const
     for (const platform of providers) {
       await ok(
@@ -479,12 +588,13 @@ test('um botão por rede usa as credenciais do workspace e o callback oficial', 
       const info = await ok('workspace_get', {}, headers)
       assert.equal(info.platforms.find((x: any) => x.platform === platform).configured, true)
       assert.equal(JSON.stringify(info).includes('segredo-'), false)
-      const start = await ok('accounts_connect', { platform }, headers),
+      const start = await ok('accounts_connect', { platform }, toolHeaders),
         consent = new URL(start.url)
-      assert.equal(
-        consent.searchParams.get('redirect_uri'),
-        base + '/api/social/' + platform + '/callback',
-      )
+      const callback =
+        platform === 'youtube'
+          ? base + '/api/social/youtube/callback'
+          : relay + '/oauth/retorno/' + platform
+      assert.equal(consent.searchParams.get('redirect_uri'), callback)
       assert.equal(
         consent.searchParams.get(platform === 'tiktok' ? 'client_key' : 'client_id'),
         'id-' + platform,
@@ -512,9 +622,21 @@ test('um botão por rede usa as credenciais do workspace e o callback oficial', 
             expires_in: 3600,
           }
         else if (url.includes('/youtube/v3/channels'))
-          body = { items: [{ id: 'yt-local', snippet: { title: 'Canal OAuth' } }] }
+          body = {
+            items: [
+              {
+                id: 'yt-local',
+                snippet: {
+                  title: '照屋',
+                  customUrl: '@teruyadev',
+                  thumbnails: { medium: { url: 'https://images.example.test/youtube.png' } },
+                },
+              },
+            ],
+          }
         else if (url.includes('api.instagram.com/oauth/access_token')) {
           assert.ok(init?.body instanceof FormData)
+          assert.equal(init.body.get('redirect_uri'), callback)
           body = {
             data: [
               {
@@ -524,18 +646,39 @@ test('um botão por rede usa as credenciais do workspace e o callback oficial', 
             ],
           }
         } else if (url.includes('graph.instagram.com/access_token'))
-          body = { access_token: 'ig-long', expires_in: 3600 }
+          body = { access_token: 'ig-long', expires_in: 5_184_000 }
         else if (url.includes('graph.instagram.com/') && url.includes('/me?'))
-          body = { user_id: 'ig-local', username: 'perfil_insta' }
-        else if (url.includes('open.tiktokapis.com/v2/oauth/token'))
+          body = {
+            user_id: 'ig-local',
+            username: 'perfil_insta',
+            profile_picture_url: 'https://images.example.test/instagram.png',
+          }
+        else if (url.includes('open.tiktokapis.com/v2/oauth/token')) {
+          assert.ok(init?.body instanceof URLSearchParams)
+          assert.equal(
+            new Headers(init.headers).get('content-type'),
+            'application/x-www-form-urlencoded',
+          )
+          const refresh = init.body.get('grant_type') === 'refresh_token'
+          if (refresh) assert.equal(init.body.get('refresh_token'), 'local-tiktok-refresh')
+          else assert.equal(init.body.get('redirect_uri'), callback)
           body = {
             open_id: 'tt-local',
             scope: 'user.info.basic',
             access_token: 'local-tiktok',
-            expires_in: 3600,
+            refresh_token: 'local-tiktok-refresh',
+            expires_in: refresh ? 3600 : 0,
           }
-        else if (url.includes('open.tiktokapis.com/v2/user/info/'))
-          body = { data: { user: { open_id: 'tt-local', display_name: 'Perfil TikTok' } } }
+        } else if (url.includes('open.tiktokapis.com/v2/user/info/'))
+          body = {
+            data: {
+              user: {
+                open_id: 'tt-local',
+                display_name: 'Perfil TikTok',
+                avatar_url_100: 'https://images.example.test/tiktok.png',
+              },
+            },
+          }
         else throw Error('Chamada inesperada')
         return Response.json(body)
       }
@@ -550,11 +693,29 @@ test('um botão por rede usa as credenciais do workspace e o callback oficial', 
         (await ok('accounts_connection_status', { id: start.id }, headers)).status,
         'completed',
       )
-      const account = (await ok('accounts_list', {}, headers)).find(
+      const account = (await ok('accounts_list', {}, toolHeaders)).find(
         (r: any) => r.platform === platform,
       )
       assert.equal(account.capabilities.connected, true)
       assert.equal(account.capabilities.publish, platform !== 'tiktok')
+      if (platform === 'youtube') {
+        assert.equal(account.name, '照屋')
+        assert.equal(account.handle, '@teruyadev')
+        await db.query('UPDATE social_accounts SET handle=null WHERE id=$1', [account.id])
+      }
+      const verified = (await ok('accounts_list', { verify: true }, headers)).find(
+        (r: any) => r.id === account.id,
+      )
+      assert.equal(verified.diagnosis.schedule, platform !== 'tiktok')
+      if (platform === 'youtube') assert.equal(verified.handle, '@teruyadev')
+      if (platform === 'tiktok')
+        assert.equal(verified.diagnosis.blocked.code, 'tiktok_posting_disabled')
+      const avatar = '/api/social/accounts/' + account.id + '/avatar'
+      assert.equal((await app.inject(avatar)).statusCode, 401)
+      const photo = await app.inject({ url: avatar, headers })
+      assert.equal(photo.statusCode, 200, photo.body)
+      assert.deepEqual(photo.json(), { url: 'https://images.example.test/' + platform + '.png' })
+      assert.equal(photo.headers['cache-control'], 'no-store')
       assert.match(String(response.headers.location), /connection=connected$/)
       const denied = await ok('accounts_connect', { platform }, headers)
       const cancel = new URL('/api/social/' + platform + '/callback', base)
@@ -576,13 +737,192 @@ test('um botão por rede usa as credenciais do workspace e o callback oficial', 
   } finally {
     globalThis.fetch = original
     process.env.PUBLIC_URL = saved
+    if (previousRelay === undefined) delete process.env.LOCAL_SOCIAL_CALLBACK_ORIGIN
+    else process.env.LOCAL_SOCIAL_CALLBACK_ORIGIN = previousRelay
+  }
+})
+
+test('Login Unificado importa os perfis compartilhados e restringe a reconexão ao perfil original', async () => {
+  const relay = 'https://opensocial.example.test'
+  const previousRelay = process.env.LOCAL_SOCIAL_CALLBACK_ORIGIN
+  const originalFetch = globalThis.fetch
+  let readReel = true
+  process.env.LOCAL_SOCIAL_CALLBACK_ORIGIN = relay
+  const callback = relay + '/oauth/retorno/instagram'
+  const pages = [
+    {
+      data: [{ id: '100', username: 'unified_primeiro' }],
+      paging: { next: 'https://example.test/ignored', cursors: { after: 'p2' } },
+    },
+    { data: [{ id: '200', username: 'unified_segundo' }] },
+  ]
+  try {
+    await ok('accounts_configure', {
+      platform: 'instagram',
+      clientId: '123',
+      clientSecret: 'meta-test-only',
+      configId: '456',
+    })
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input))
+      assert.equal(url.hostname, 'graph.facebook.com')
+      const auth = new Headers(init?.headers).get('authorization')
+      if (url.pathname.endsWith('/oauth/access_token')) {
+        assert.equal(url.searchParams.get('redirect_uri'), callback)
+        assert.equal(url.searchParams.get('client_secret'), 'meta-test-only')
+        return Response.json({ access_token: 'unified-access-token' })
+      }
+      if (url.pathname.endsWith('/debug_token')) {
+        assert.equal(auth, 'Bearer 123|meta-test-only')
+        return Response.json({
+          data: {
+            app_id: '123',
+            is_valid: true,
+            expires_at: 0,
+            scopes: ['instagram_basic', 'instagram_content_publish'],
+          },
+        })
+      }
+      assert.equal(auth, 'Bearer unified-access-token')
+      if (url.pathname.endsWith('/me')) return Response.json({ client_business_id: '789' })
+      if (url.pathname.endsWith('/assigned_instagram_accounts'))
+        return Response.json(pages[url.searchParams.has('after') ? 1 : 0])
+      if (url.pathname.endsWith('/100') && url.searchParams.get('fields') === 'id,followers_count')
+        return Response.json({ id: '100', followers_count: 250 })
+      if (url.pathname.endsWith('/100'))
+        return Response.json({
+          id: '100',
+          profile_picture_url: 'https://images.example.test/ig-unified.png',
+        })
+      if (url.pathname.endsWith('/reel-100')) {
+        assert.equal(url.searchParams.get('fields'), 'id,like_count,comments_count')
+        if (!readReel) return Response.json({ error: { code: 2 } }, { status: 503 })
+        return Response.json({ id: 'reel-100', like_count: 27, comments_count: 0 })
+      }
+      throw Error('Chamada da Meta inesperada')
+    }
+    async function connect(accountId?: string) {
+      const start = await ok('accounts_connect', { platform: 'instagram', accountId })
+      const consent = new URL(start.url)
+      assert.equal(consent.hostname, 'www.facebook.com')
+      assert.equal(consent.searchParams.get('config_id'), '456')
+      assert.equal(consent.searchParams.get('redirect_uri'), callback)
+      assert.equal(consent.searchParams.has('scope'), false)
+      return app.inject({
+        url:
+          '/api/social/instagram/callback?code=teste-meta&state=' +
+          consent.searchParams.get('state'),
+        headers: { ...actorHeaders(), accept: 'text/html' },
+      })
+    }
+    assert.match(String((await connect()).headers.location), /connection=connected$/)
+    const accounts = (await ok('accounts_list')).filter((a: any) => a.name.startsWith('unified_'))
+    assert.deepEqual(
+      accounts.map((a: any) => a.name),
+      ['unified_primeiro', 'unified_segundo'],
+    )
+    assert.ok(accounts.every((a: any) => a.capabilities.publish && !a.capabilities.analytics))
+    const photo = await app.inject({
+      url: '/api/social/accounts/' + accounts[0].id + '/avatar',
+      headers: actorHeaders(),
+    })
+    assert.deepEqual(photo.json(), { url: 'https://images.example.test/ig-unified.png' })
+
+    const draft = await ok('publications_draft', {
+      mediaId: media,
+      targets: [{ accountId: accounts[0].id }],
+    })
+    const publicationId = draft.publications[0].id
+    await db.query(
+      "UPDATE publications SET status='confirmed',remote_id='reel-100',confirmed_at=now() WHERE id=$1",
+      [publicationId],
+    )
+    assert.deepEqual(await ok('analytics_publication_counts', { publicationId }), {
+      views: null,
+      likes: 27,
+      comments: 0,
+      state: 'available',
+    })
+
+    await ok('accounts_disconnect', { id: accounts[1].id })
+    await collectAudience(db)
+    await collectAudience(db)
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
+    const result = await ok('analytics_overview', {
+      platform: 'instagram',
+      accountId: accounts[0].id,
+      from: today,
+      to: today,
+      timezone: 'America/Sao_Paulo',
+    })
+    assert.deepEqual(result.accounts[0].points, [
+      { day: today, views: null, likes: null, comments: null, followers: 250 },
+    ])
+    await queueMissingMetrics(db)
+    await queueMissingMetrics(db)
+    assert.equal(
+      (
+        await db.query("SELECT id FROM jobs WHERE publication_id=$1 AND kind='baseline'", [
+          publicationId,
+        ])
+      ).length,
+      1,
+    )
+    await tick(db)
+    readReel = false
+    const saved = await ok('analytics_publication_counts', { publicationId })
+    assert.equal(saved.likes, 27)
+    assert.equal(saved.comments, 0)
+    assert.ok(saved.savedAt)
+    const overview = await ok('analytics_overview', {
+      platform: 'instagram',
+      accountId: accounts[0].id,
+      from: today,
+      to: today,
+      timezone: 'America/Sao_Paulo',
+    })
+    assert.equal(overview.overview[0].likes, 27)
+    await db.query(
+      "INSERT INTO metrics VALUES('instagram','views',1,'count') ON CONFLICT DO NOTHING",
+    )
+    for (const [slot, value, observedAt] of [
+      ['1h', 20, '2026-02-01T18:00:00Z'],
+      ['24h', 45, '2026-02-02T02:59:59Z'],
+      ['7d', 70, '2026-02-02T03:00:00Z'],
+      ['30d', 100, '2026-02-03T03:00:00Z'],
+    ])
+      await db.query(
+        "INSERT INTO snapshots(id,publication_id,slot,platform,metric,value,availability,period,observed_at) VALUES($1,$2,$3,'instagram','views',$4,'available','lifetime',$5)",
+        [uid(), publicationId, slot, value, observedAt],
+      )
+    const historical = await ok('analytics_overview', {
+      accountId: accounts[0].id,
+      from: '2026-02-01',
+      to: '2026-02-02',
+      timezone: 'America/Sao_Paulo',
+    })
+    assert.deepEqual(historical.overview, [
+      { day: '2026-02-01', views: 45, likes: null, comments: null },
+      { day: '2026-02-02', views: 70, likes: null, comments: null },
+    ])
+    assert.deepEqual(historical.ranking, [{ platform: 'instagram', views: 70 }])
+    assert.equal(historical.accounts[0].points[1].followers, null)
+    assert.match(String((await connect(accounts[0].id)).headers.location), /connection=connected$/)
+    assert.equal(
+      (await ok('accounts_list')).find((a: any) => a.id === accounts[1].id).status,
+      'disconnected',
+    )
+  } finally {
+    globalThis.fetch = originalFetch
+    if (previousRelay === undefined) delete process.env.LOCAL_SOCIAL_CALLBACK_ORIGIN
+    else process.env.LOCAL_SOCIAL_CALLBACK_ORIGIN = previousRelay
   }
 })
 
 test('pareamento de IA limita os modelos ao provedor autorizado e desconectar revoga a ponte', async () => {
   const { linkProof } = await import('../packages/core/studio-link.ts')
   let first = ''
-  for (const provider of ['codex', 'claude']) {
+  for (const provider of ['codex']) {
     const { ticket } = await ok('studio_pair_start', { provider })
     const payload = {
       ticket,
@@ -595,7 +935,7 @@ test('pareamento de IA limita os modelos ao provedor autorizado e desconectar re
     assert.equal((await pair()).statusCode, 404)
     if (provider === 'codex') first = r.json().credential
   }
-  assert.equal((await ok('studio_connections')).length, 2)
+  assert.equal((await ok('studio_connections')).length, 1)
   assert.equal(
     (await post('chats_send', { provider: 'codex', model: 'claude-test', prompt: 'revisar' }))
       .statusCode,
@@ -617,7 +957,7 @@ test('pareamento de IA limita os modelos ao provedor autorizado e desconectar re
   await ok('studio_disconnect', { provider: 'codex' })
   assert.deepEqual(
     (await ok('studio_connections')).map((x: any) => x.provider),
-    ['claude'],
+    [],
   )
   assert.equal(
     (

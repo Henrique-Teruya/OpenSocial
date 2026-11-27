@@ -10,7 +10,8 @@ import { startWorker, tick } from '../apps/worker/engine.ts'
 
 test(
   'restauração recupera 100 destinos e retoma uma entrega com checkpoint',
-  { timeout: 120000 },
+  // Includes provisioning 100 destinations and copying a complete database before timing recovery.
+  { timeout: 240000 },
   async () => {
     const dir = await mkdtemp(resolve(tmpdir(), 'opensocial-recovery-'))
     process.env.DATA_DIR = dir
