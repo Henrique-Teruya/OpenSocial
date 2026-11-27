@@ -6,3 +6,4 @@ package-lock.json
 LICENSE
 **/next-env.d.ts
 **/AGENTS.md
+apps/site/assets/motion.js

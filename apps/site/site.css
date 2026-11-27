@@ -62,6 +62,18 @@ a:hover {
 .skip:not(:focus) {
   clip-path: inset(100%);
 }
+/* landing-motion.js revela estes blocos; sem o script, eles aparecem depois de 3 s. */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-pending :is([data-reveal]:not([data-reveal='stagger']), [data-reveal='stagger'] > *) {
+    opacity: 0;
+    animation: reveal-fallback 0s 3s forwards;
+  }
+}
+@keyframes reveal-fallback {
+  to {
+    opacity: 1;
+  }
+}
 header {
   background: var(--os-surface);
   border-bottom: 1px solid var(--os-line);
@@ -417,6 +429,7 @@ footer {
   display: block;
   height: 18px;
   border-radius: 3px;
+  transform-origin: left;
   background:
     linear-gradient(#17243a44, #17243a44),
     url(trilha-ao-amanhecer.jpg) center / 46px auto repeat-x;
@@ -759,6 +772,7 @@ select:disabled {
   min-height: 3px;
   background: #c96570;
   border-radius: 4px 4px 0 0;
+  transform-origin: bottom;
 }
 .chart li:last-child i {
   background: var(--os-accent);
