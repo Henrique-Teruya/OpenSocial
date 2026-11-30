@@ -37,6 +37,8 @@ try {
   const before = performance.now()
   const [a, b] = await Promise.all([cli('service', 'start'), cli('service', 'start')])
   const startupSeconds = (performance.now() - before) / 1000
+  if (process.platform === 'win32' && cliPath)
+    assert.ok(startupSeconds < 120, 'Detached service kept the launcher output open')
   assert.equal(a.origin, b.origin)
   assert.equal(a.running, true)
   const clip = resolve('apps/site/assets/entre-picos.mp4'),

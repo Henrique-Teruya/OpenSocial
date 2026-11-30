@@ -47,6 +47,7 @@ function Assert-Path {
 }
 
 try {
+    Write-Output 'Installing the candidate.'
     Run-Setup $Installer
     $installed = $true
     Assert-Path
@@ -59,10 +60,12 @@ try {
     $env:OPENSOCIAL_TEST_CLI = $resolved
     Push-Location $root
     try {
+        Write-Output 'Checking the installed runtime and launcher.'
         & $node desktop/smoke.mjs
         if ($LASTEXITCODE -ne 0) { throw 'Installed runtime checks failed.' }
     } finally { Pop-Location }
 
+    Write-Output 'Opening the native WebView2 window.'
     $gui = Start-Process -FilePath $desktop -PassThru
     try {
         $ready = $false
@@ -80,6 +83,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'The CLI failed to select the local profile.' }
         $service = & $cli service start | ConvertFrom-Json
         if ($LASTEXITCODE -ne 0 -or !$service.running) { throw 'The isolated service did not start.' }
+        Write-Output 'Updating while the window and service are running.'
         Run-Setup $Installer
         Assert-Path
         if (!$gui.WaitForExit(20000)) { throw 'The update left the previous window open.' }
@@ -94,6 +98,7 @@ try {
         if (Test-Path -LiteralPath $cli) { & $cli service stop }
     }
 
+    Write-Output 'Uninstalling and verifying that the profile is retained.'
     Run-Setup (Join-Path $dir 'Uninstall.exe')
     $installed = $false
     if ((Test-Path -LiteralPath $cli) -or (Test-Path -LiteralPath "$dir/runtime")) {

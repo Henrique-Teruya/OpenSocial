@@ -98,6 +98,7 @@ jobs:
           OPENSOCIAL_TEST_CLI="$app/Contents/MacOS/opensocial" node desktop/smoke.mjs
       - if: runner.os == 'Windows'
         name: Install, update and uninstall Windows candidate
+        timeout-minutes: 8
         shell: pwsh
         run: ./desktop/install/windows-smoke.ps1
       - if: runner.os == 'Windows'
