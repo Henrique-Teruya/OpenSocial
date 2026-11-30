@@ -47,6 +47,9 @@ a:hover {
   outline: 3px solid var(--os-accent);
   outline-offset: 4px;
 }
+[tabindex='-1']:focus-visible {
+  outline: none;
+}
 [hidden] {
   display: none !important;
 }
