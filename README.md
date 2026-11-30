@@ -4,13 +4,13 @@ Agende vídeos prontos no TikTok, Instagram e YouTube, consulte o calendário e 
 
 ## Instalação
 
-A [página de downloads](https://opensocial-two.vercel.app/#instalacao) oferece a versão de teste 0.1.0 para macOS Apple Silicon, macOS Intel e Debian/Ubuntu x86-64. O instalador para Windows está em preparação. O [guia do desktop](desktop/README.md) descreve a compilação e o empacotamento. Os instaladores, o código correspondente e os arquivos de verificação ficam na [distribuição pública](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases). O instalador inclui o CLI, o runtime local, o serviço de publicação, o manual offline e oito skills de TikTok. A publicação real em cada rede depende da liberação do app de desenvolvedor correspondente.
+A [pré-release 0.1.1](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases/tag/v0.1.1-test.1) oferece instaladores de teste para macOS Apple Silicon e Intel, Windows x64 e Debian/Ubuntu x86-64. O [guia do desktop](desktop/README.md) descreve a compilação e o empacotamento. Os instaladores, o código correspondente e os arquivos de verificação ficam na [distribuição pública](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases). O instalador inclui o CLI, o runtime local, o serviço de publicação, o manual offline e oito skills de TikTok. A publicação real em cada rede depende da liberação do app de desenvolvedor correspondente.
 
-Abra OpenSocial e escolha **meu computador** ou indique a origem HTTPS de uma instalação própria. Crie sua conta naquela instalação. A biblioteca e os agendamentos pertencem ao perfil em que foram criados. Fechar a janela mantém o serviço local em segundo plano. Uma máquina desligada, suspensa ou sem internet pode perder a janela de envio. Atrasos acima de cinco minutos em publicações ainda não iniciadas exigem revisão. No modo servidor, o servidor precisa ter recebido o arquivo e estar ligado na hora agendada.
+No desktop 0.1.1, abra o aplicativo ou execute a CLI diretamente. O primeiro acesso cria um estúdio privado para o usuário do sistema, sem pedir nome, e-mail ou senha. Ao atualizar de uma versão que tinha cadastro, abra o aplicativo e confirme a conta existente uma vez. Para usar um servidor próprio ou Cloud, escolha a origem HTTPS em **Instalação e serviço** e entre com a conta daquele servidor. A biblioteca e os agendamentos pertencem ao perfil em que foram criados. Fechar a janela mantém o serviço local em segundo plano. Uma máquina desligada, suspensa ou sem internet pode perder a janela de envio. Atrasos acima de cinco minutos em publicações ainda não iniciadas exigem revisão. No modo servidor, o servidor precisa ter recebido o arquivo e estar ligado na hora agendada.
 
 ```sh
 opensocial profile show
-opensocial login
+opensocial doctor --json
 opensocial accounts list --json
 opensocial skills list
 opensocial docs read agents
@@ -28,7 +28,7 @@ opensocial agents setup claude
 opensocial agents setup antigravity
 ```
 
-No modo manual do cliente MCP, use o comando `opensocial` e o argumento `mcp`. Para um servidor remoto, a rota `/mcp` também oferece OAuth com PKCE. O CLI lê a delegação do cofre do sistema. Na edição de desenvolvimento para Linux, esse cofre usa Secret Service e `secret-tool`.
+No modo manual do cliente MCP, use o comando `opensocial` e o argumento `mcp`. Para um servidor remoto, a rota `/mcp` também oferece OAuth com PKCE. O desktop fornece delegações locais independentes para CLI e MCP. O painel de integrações permite limitar ou revogar o acesso. Com um perfil remoto, use `opensocial login` para autorizar as ferramentas no navegador e guardar a delegação no cofre do sistema. Na edição de desenvolvimento para Linux, esse cofre usa Secret Service e `secret-tool`.
 
 ## Contas sociais
 
@@ -53,15 +53,17 @@ Configure as credenciais em **Configurações → Aplicativos das redes sociais*
 
 ## Executar pelo código-fonte
 
-Use o código correspondente à versão instalada. Quem tem acesso ao repositório de desenvolvimento pode cloná-lo. Para obter o fonte público de `v0.1.0-test.1`, baixe `OpenSocial-0.1.0-source.tar.gz` e `SHA256SUMS.txt` na mesma pasta. Os comandos abaixo usam um shell de macOS ou Linux. [Arquivos da release](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases/tag/v0.1.0-test.1)
+Baixe `OpenSocial-0.1.1-source.tar.gz` e `SHA256SUMS.txt` na mesma pasta. Os comandos abaixo usam um shell de macOS ou Linux. [Arquivos da pré-release](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases/tag/v0.1.1-test.1)
 
 ```sh
-arquivo=OpenSocial-0.1.0-source.tar.gz
+arquivo=OpenSocial-0.1.1-source.tar.gz
 awk -v f="$arquivo" '$2 == f' SHA256SUMS.txt | shasum -a 256 -c - &&
-  tar -xzf "$arquivo" && cd OpenSocial-0.1.0
+  tar -xzf "$arquivo" && cd OpenSocial-0.1.1
 ```
 
-Em Linux com GNU coreutils, use `sha256sum -c -` no lugar de `shasum -a 256 -c -`. O arquivo desta pré-release omite os diretórios `docs/` e `tests/`. O manual do estúdio acompanha a aplicação em `apps/site/manual/`. Para executar a suíte de testes e consultar os documentos de arquitetura, use o checkout completo.
+Em Linux com GNU coreutils, use `sha256sum -c -` no lugar de `shasum -a 256 -c -`.
+
+O pacote 0.1.1 gerado com `npm run package:source` inclui os guias, os testes e o contexto completo do Docker. A CI extrai e exercita esse mesmo arquivo antes de entregá-lo como artefato.
 
 ### No computador, sem Docker
 
@@ -87,7 +89,7 @@ Abra uma nova sessão do Codex e consulte `agents_connection`. O caminho absolut
 
 ### Em um servidor próprio com HTTPS
 
-Use um host que permaneça ligado, Docker Engine com Compose v2 e Node.js 24 com npm para gerar o arquivo de configuração. Na raiz do projeto, execute `npm run setup`. Ele cria um `.env` privado com chaves aleatórias na primeira execução. Guarde esse arquivo com o backup. Na pré-release pública `v0.1.0-test.1`, execute também `mkdir -p docs` na raiz extraída para fornecer ao Dockerfile o diretório que ele copia para a imagem.
+Use um host que permaneça ligado, Docker Engine com Compose v2 e Node.js 24 com npm para gerar o arquivo de configuração. Na raiz do projeto, execute `npm run setup`. Ele cria um `.env` privado com chaves aleatórias na primeira execução. Guarde esse arquivo com o backup.
 
 Para testar apenas no próprio host, mantenha `PUBLIC_URL=http://localhost:3000` e rode `docker compose up -d --build`. Para acesso externo com o Caddy fornecido, aponte o DNS do domínio para o servidor, disponibilize as portas 80 e 443 e **acrescente ou atualize** estes valores no `.env`. Preserve as chaves que o setup gerou.
 
