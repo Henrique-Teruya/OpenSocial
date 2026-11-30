@@ -20,12 +20,6 @@ export const rpc = (name: string, args: Item = {}, key = crypto.randomUUID()) =>
     headers: { 'content-type': 'application/json', 'idempotency-key': key },
     body: JSON.stringify(args),
   })
-export const authCall = (path: string, body: Item) =>
-  request('/api/auth/' + path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
 export const statusNames: Record<string, string> = {
   draft: 'Rascunho',
   scheduled: 'Agendada',

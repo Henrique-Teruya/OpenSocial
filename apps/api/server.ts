@@ -16,13 +16,15 @@ import { addSocialBroker } from './social-broker.ts'
 import { addOAuth } from './oauth.ts'
 import { installationInfo } from '../../packages/core/diagnostics.ts'
 
-export function api(db: Database) {
+import type { DesktopAccess } from './desktop-access.ts'
+
+export function api(db: Database, desktop?: DesktopAccess) {
   const app = Fastify({
       logger: { level: process.env.LOG_LEVEL || 'warn' },
       disableRequestLogging: true,
       bodyLimit: 1048576,
     }),
-    auth = authentication(db)
+    auth = authentication(db, desktop)
   const rate = new Map<string, { n: number; until: number }>()
   const purge = setInterval(() => {
     for (const [k, v] of rate) if (v.until <= Date.now()) rate.delete(k)
@@ -86,7 +88,7 @@ export function api(db: Database) {
     await db.query('SELECT 1')
     return { status: 'ok' }
   })
-  app.get('/api/v1/info', async () => installationInfo())
+  app.get('/api/v1/info', async () => ({ ...installationInfo(), personalDesktop: !!desktop }))
   app.addContentTypeParser('application/octet-stream', (req, payload, done) => done(null, payload))
   app.addContentTypeParser(
     'application/x-www-form-urlencoded',

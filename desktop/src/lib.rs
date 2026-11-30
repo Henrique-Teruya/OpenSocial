@@ -2,6 +2,9 @@ use std::{env, path::PathBuf, process::Command};
 
 pub fn launcher() -> Result<Command, String> {
     let exe = env::current_exe().map_err(|e| e.to_string())?;
+    // macOS may return the installer symlink in /usr/local/bin instead of the bundle path.
+    #[cfg(target_os = "macos")]
+    let exe = exe.canonicalize().map_err(|e| e.to_string())?;
     let bin = exe.parent().ok_or("Pasta do executável indisponível.")?;
     let candidates = [
         bin.join("runtime"),

@@ -11,7 +11,7 @@ import { readCredential } from '../cli/vault.ts'
 import { ensureUpload, prepareManifest } from '../cli/batch.ts'
 
 const origin = studioOrigin()
-const client = async () => new StudioClient(origin, await readCredential(origin))
+const client = async () => new StudioClient(origin, await readCredential(origin, true, 'mcp'))
 const server = mcpServer(async (name, args, key) => {
   if (name === 'docs_read') return readManual(language.parse(args.lang), String(args.id))
   if (name === 'docs_search')

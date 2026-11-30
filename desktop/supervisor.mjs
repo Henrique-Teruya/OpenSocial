@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { join } from 'node:path'
 import { mkdir, readFile, stat } from 'node:fs/promises'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { config, active, root, node, home, packagedPath, signature, matches } from './state.mjs'
 
@@ -95,8 +95,45 @@ async function ensureLocal(profile) {
   }
   localProfile = profile
 }
+// Requests run serially in the supervisor. Correlation also isolates late replies after a timeout.
+function desktopRequest(action) {
+  const current = api,
+    id = randomUUID()
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => finish(Error('O serviço local não respondeu.')), 45000)
+    function finish(error, value) {
+      clearTimeout(timeout)
+      current.off('message', reply)
+      current.off('exit', exited)
+      if (error) reject(error)
+      else resolve(value)
+    }
+    function reply(msg) {
+      if (msg?.id === id) finish(msg.error ? Error(msg.error) : null, msg.value)
+    }
+    function exited() {
+      finish(Error('O serviço local foi encerrado.'))
+    }
+    current.on('message', reply)
+    current.once('exit', exited)
+    current.send({ action, id }, (error) => {
+      if (error) finish(error)
+    })
+  })
+}
 async function handle(action) {
   const profile = await active(cfg)
+  if (['window', 'cli', 'mcp'].includes(action)) {
+    if (!profile.local) {
+      if (action === 'window') return { url: profile.origin + '/estudio' }
+      throw Error('O perfil remoto exige autorização no servidor.')
+    }
+    await ensureLocal(profile)
+    const value = await desktopRequest(action)
+    return action === 'window'
+      ? { url: profile.origin + '/estudio#desktop=' + value }
+      : { origin: profile.origin, credential: value }
+  }
   if (action === 'start') {
     if (profile.local) await ensureLocal(profile)
     else if ((await stat(join(home, 'local', 'postgres')).catch(() => null))?.isDirectory())
@@ -123,7 +160,7 @@ const server = createServer((req, res) => {
     action = req.url?.slice(1)
   if (
     req.method !== 'POST' ||
-    !['start', 'stop', 'status'].includes(action) ||
+    !['start', 'stop', 'status', 'window', 'cli', 'mcp'].includes(action) ||
     typeof nonce !== 'string' ||
     !/^\d{13}\.[0-9a-f-]{36}$/.test(nonce) ||
     Math.abs(Date.now() - Number(nonce.slice(0, 13))) > 30000 ||

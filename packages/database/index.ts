@@ -72,6 +72,8 @@ export async function database(url?: string, path?: string): Promise<Database> {
       '013-chat.sql',
       '014-scheduling.sql',
       '015-provider-delivery.sql',
+      '016-organizations.sql',
+      '017-desktop-access.sql',
     ]
       .sort()
       .map(async (name) => ({

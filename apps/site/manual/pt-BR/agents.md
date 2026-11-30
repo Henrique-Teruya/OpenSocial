@@ -6,10 +6,9 @@ Conheça a instalação, obtenha consentimento e confirme o destino antes de sel
 
 ## Conectar ao estúdio
 
-Use a origem do estúdio que atende `/api/v1/info`. O site público da documentação oferece exemplos. O comando abaixo usa uma instalação local. Na primeira conexão da ferramenta, confira o nome e o estúdio e clique em **Continuar**. As contas atuais e futuras ficam disponíveis para as ações que a rede autorizou. A conexão dura até ser desconectada. Você pode escolher um prazo ou reduzir o acesso em **Limitar esta conexão**. O CLI guarda a delegação no cofre do sistema. O comando `opensocial` acompanha o instalador.
+O desktop 0.1.1 inclui a CLI e o MCP. O primeiro comando abre o serviço e usa o estúdio pessoal do usuário do sistema. Em um servidor próprio ou na Cloud, selecione o perfil e execute `opensocial login` para aprovar as permissões no navegador. A delegação remota fica no cofre do sistema.
 
 ```sh
-opensocial login
 opensocial doctor --json
 opensocial accounts list --json
 ```

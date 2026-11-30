@@ -3,12 +3,24 @@ on: [push, pull_request]
 jobs:
   check:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: candidate
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+      - name: Build the corresponding source archive
+        working-directory: .
+        run: npm run package:source
+      - name: Extract the exact distribution artifact
+        working-directory: .
+        run: |
+          (cd desktop/dist/source && shasum -a 256 -c SHA256SUMS.txt)
+          mkdir candidate
+          tar -xzf desktop/dist/source/*.tar.gz --strip-components=1 -C candidate
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci
       - run: npm run lint
@@ -18,4 +30,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - run: npm run setup && docker compose config -q
-
+      - name: Start a clean self-hosted installation from the archive
+        run: |
+          docker compose up --build -d --wait
+          curl --fail --retry 15 --retry-all-errors http://localhost:3000/health
+          curl --fail http://localhost:3000/estudio >/dev/null
+          docker compose down --volumes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenSocial-source
+          path: desktop/dist/source/
+          if-no-files-found: error

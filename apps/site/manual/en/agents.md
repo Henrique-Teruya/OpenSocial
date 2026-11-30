@@ -6,10 +6,9 @@ Discover the installation, obtain consent and verify the destination before sele
 
 ## Connect to the studio
 
-Use the studio origin that serves `/api/v1/info`. The public documentation site hosts examples. These commands use a local installation. When first connecting the tool, check its name and studio and select **Continuar**. Current and future accounts are available for the operations their networks authorized. The connection lasts until disconnected. Use **Limitar esta conexão** to select accounts, actions or an expiry. The CLI stores its delegation in the system credential vault. The installer includes the `opensocial` command.
+Desktop 0.1.1 includes the CLI and MCP. The first command starts the service and connects to the personal studio of the operating system user. For a self-hosted server or Cloud, select the profile and run `opensocial login` to approve access in the browser. The remote delegation is stored in the system credential vault.
 
 ```sh
-opensocial login
 opensocial doctor --json
 opensocial accounts list --json
 ```

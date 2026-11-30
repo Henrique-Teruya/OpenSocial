@@ -1,0 +1,2 @@
+# Internal audit contains private production records unrelated to building the release.
+docs/13-auditoria-de-produto.md export-ignore
