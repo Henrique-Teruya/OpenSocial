@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { existsSync } from 'node:fs'
+import { startDashboardTunnel } from './dashboard-tunnel.ts'
 if (existsSync('.env')) process.loadEnvFile('.env')
 const env = {
   ...process.env,
@@ -29,10 +30,13 @@ const bridge = spawn(process.execPath, ['--import', 'tsx', 'apps/studio/connecti
   env,
   stdio: 'inherit',
 })
+const shutdown = new AbortController()
+void startDashboardTunnel(env, shutdown.signal)
 let stopped = false
 function stop() {
   if (stopped) return
   stopped = true
+  shutdown.abort()
   api.kill('SIGTERM')
   web.kill('SIGTERM')
   bridge.kill('SIGTERM')

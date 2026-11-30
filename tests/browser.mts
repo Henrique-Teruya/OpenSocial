@@ -104,13 +104,22 @@ try {
   await page.getByRole('link', { name: 'Baixar o aplicativo' }).click()
   assert.equal(new URL(page.url()).hash, '#instalacao')
   const downloadLinks = page.locator('#instalacao .file-link')
-  assert.equal(await downloadLinks.count(), 3)
-  for (const link of await downloadLinks.all()) {
-    assert.match(
-      (await link.getAttribute('href')) || '',
-      /OpenSocial-Downloads\/releases\/download\/.+\.(pkg|deb)$/,
-    )
-  }
+  const downloads = await downloadLinks.evaluateAll((links) =>
+    links.map((link) => (link as HTMLAnchorElement).href),
+  )
+  const releaseBase =
+    'https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases/download/v0.1.1-test.1/'
+  assert.deepEqual(
+    downloads.sort(),
+    [
+      'OpenSocial-0.1.1-linux-amd64.deb',
+      'OpenSocial-0.1.1-macOS-arm64-unsigned.pkg',
+      'OpenSocial-0.1.1-macOS-x86_64-unsigned.pkg',
+      'OpenSocial-0.1.1-windows-x64-unsigned.exe',
+    ]
+      .map((name) => releaseBase + name)
+      .sort(),
+  )
   await page.getByRole('tab', { name: 'Calendário' }).click()
   await page.getByRole('tabpanel', { name: 'Calendário' }).waitFor()
   await page.keyboard.press('ArrowRight')

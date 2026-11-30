@@ -30,10 +30,9 @@ const views = [
 function downloads() {
   return installers
     .map(
-      ({ platform, chip, file, size, support, hash }) => `<article class="package">
+      ({ platform, chip, file, support }) => `<article class="package">
     <div><p class="platform">${platform}</p><h3>${chip}</h3></div><p>${support}</p>
-    <a class="file-link" href="${release}/${file}" aria-label="Baixar para ${platform} ${chip}">Baixar .${file.split('.').at(-1)} <span>${size} ↓</span></a>
-    <details><summary>Conferir SHA-256</summary><code>${hash}</code></details>
+    <a class="file-link" href="${release}/${file}" aria-label="Baixar para ${platform} ${chip}">Baixar .${file.split('.').at(-1)} <span>↓</span></a>
   </article>`,
     )
     .join('')
@@ -45,7 +44,7 @@ export function landing(base) {
         <h1 id="headline">Seus vídeos no <em>calendário.</em></h1>
         <p>Escolha um vídeo pronto. Sua IA prepara a legenda, encontra um horário para cada conta e mostra como o post se saiu.</p>
         <div class="actions"><a class="cta" href="#instalacao">Baixar o aplicativo <span aria-hidden="true">↓</span></a><a class="text-link" href="#estudio">Explorar recursos</a></div>
-        <p class="availability">Versão de teste 0.1.0 para macOS e Linux</p>
+        <p class="availability">Versão de teste 0.1.1 para macOS, Windows e Linux</p>
       </div>
       <figure class="post-example" data-reveal>
         <div class="example-top"><span>Prévia de publicação</span><span>Exemplo</span></div>
@@ -61,15 +60,15 @@ export function landing(base) {
     <section class="assist bound section-space" id="agentes"><div class="section-heading" data-reveal><p class="kicker">Chat e agentes</p><h2>Peça no chat.<br>Revise no estúdio.</h2><p>Conecte sua conta ChatGPT para conversar no aplicativo. Peça dados de um período ou uma proposta com vídeo, conta, texto e horário para revisar.</p><a class="text-link" href="${doc('chat')}">Conhecer o chat <span aria-hidden="true">↗</span></a></div>
       <div class="agent-guides" data-reveal="stagger">
         <article><h3>Oito skills de TikTok incluídas</h3><p>Sua IA pode consultar guias de legendas e hashtags, planejamento, audiência, tendências, ganchos, perfil, reaproveitamento e revisão de texto. Eles acompanham o instalador e ficam disponíveis offline.</p><a href="${doc('skills')}">Explorar as skills</a></article>
-        <article><h3>O mesmo estúdio pelo terminal</h3><p>O comando <code>opensocial</code> acompanha o app. Use o terminal ou conecte Codex, Claude Code e Antigravity via MCP. Você escolhe as contas e ações permitidas.</p><pre aria-label="Exemplo de configuração do Codex"><code>opensocial login
+        <article><h3>O mesmo estúdio pelo terminal</h3><p>O comando <code>opensocial</code> acompanha o app. Use o terminal ou conecte Codex, Claude Code e Antigravity via MCP. Você escolhe as contas e ações permitidas.</p><pre aria-label="Exemplo de configuração do Codex"><code>opensocial doctor --json
 opensocial agents setup codex</code></pre><a href="${doc('agents')}">Abrir o manual de agentes</a> <span aria-hidden="true">·</span> <a href="${doc('campaign')}">Agendar em lote</a></article>
       </div>
     </section>
     <section class="installation" id="instalacao"><div class="bound section-space">
-      <div class="section-heading" data-reveal><p class="kicker">Download · Versão de teste 0.1.0</p><h2>Instale o OpenSocial.</h2><p>Escolha o pacote do seu computador. Cada um inclui o aplicativo, o CLI, o serviço local, as skills e o manual.</p></div>
+      <div class="section-heading" data-reveal><p class="kicker">Download · Versão de teste 0.1.1</p><h2>Instale o OpenSocial.</h2><p>Escolha o pacote do seu computador. Cada um inclui o aplicativo, o CLI, o serviço local, as skills e o manual.</p></div>
       <div class="packages" data-reveal="stagger">${downloads()}</div>
-      <p class="compat">No Mac, veja o chip em  → Sobre Este Mac. Os dois pacotes de teste ainda não têm assinatura Developer ID nem notarização da Apple. A versão para Windows ainda não tem instalador público.</p>
-      <div class="download-help"><a href="${doc('start')}">Guia de instalação</a><a href="${release}/OpenSocial-0.1.0-source.tar.gz">Código desta versão · AGPL-3.0</a></div>
+      <p class="compat">No Mac, veja o chip em  → Sobre Este Mac. Os dois pacotes de teste ainda não têm assinatura Developer ID nem notarização da Apple.</p>
+      <div class="download-help"><a href="${doc('start')}">Guia de instalação</a><a href="${release}/OpenSocial-0.1.1-source.tar.gz">Código desta versão · AGPL-3.0</a><a href="${release}/SHA256SUMS.txt">Conferir SHA-256</a></div>
     </div></section>
     <section class="questions bound section-space"><div class="section-heading" data-reveal><h2>Antes de publicar.</h2><p>Sobre horários, contas e a fila local.</p></div><div data-reveal="stagger">
       <details open><summary>Como o melhor horário é escolhido?</summary><p>O calendário evita horários ocupados. No Instagram e no TikTok, a sugestão usa o histórico autorizado quando há ao menos três vídeos comparáveis na mesma faixa horária nos últimos 90 dias. O YouTube usa as preferências da conta. Sem histórico suficiente nem preferências, a sugestão inicial é às 18h no seu fuso.</p><a href="${doc('publish')}">Ver como o agendamento funciona</a></details>

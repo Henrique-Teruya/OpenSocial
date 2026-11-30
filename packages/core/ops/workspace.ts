@@ -268,7 +268,7 @@ define(
 )
 export async function grant(
   q: Sql,
-  a: Actor,
+  a: Pick<Actor, 'userId' | 'workspaceId'>,
   i: { name: string; scopes: string[]; accounts: string[] | null; days: number | null },
 ) {
   if (i.accounts)

@@ -4,12 +4,14 @@ import { createReadStream } from 'node:fs'
 import { initSecret, dataDir, origin } from '../packages/core/config.ts'
 import { database } from '../packages/database/index.ts'
 import { initStorage } from '../packages/storage/index.ts'
+import { desktopAccess } from '../apps/api/desktop-access.ts'
 import { api } from '../apps/api/server.ts'
 import { startWorker } from '../apps/worker/engine.ts'
 await initSecret()
 await initStorage()
 const db = await database(undefined, join(dataDir(), 'postgres'))
-const app = api(db)
+const access = await desktopAccess(db)
+const app = api(db, access)
 const ui = resolve(process.env.OPENSOCIAL_DESKTOP_UI ?? 'web')
 const mime: Record<string, string> = {
   '.js': 'text/javascript',
@@ -55,8 +57,17 @@ async function shutdown() {
   await db.close()
   process.disconnect?.()
 }
-process.on('message', (msg) => {
-  if (msg === 'stop') void shutdown()
+process.on('message', async (msg) => {
+  if (msg === 'stop') return void shutdown()
+  if (!msg || typeof msg !== 'object' || !('id' in msg) || !('action' in msg)) return
+  const { action, id } = msg
+  if (!(action === 'window' || action === 'cli' || action === 'mcp')) return
+  try {
+    const value = action === 'window' ? access.ticket() : await access.credential(action)
+    process.send?.({ id, value })
+  } catch (error) {
+    process.send?.({ id, error: error instanceof Error ? error.message : 'Falha no acesso local.' })
+  }
 })
 process.once('disconnect', () => void shutdown())
 process.once('SIGTERM', () => void shutdown())

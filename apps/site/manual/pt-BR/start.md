@@ -9,17 +9,17 @@ Entre no estúdio e escolha onde seus arquivos e publicações vão ficar.
 Na seção de downloads do site do OpenSocial, escolha o pacote que corresponde ao seu computador. O instalador inclui a janela do aplicativo, o comando `opensocial`, o serviço local, o manual e as oito skills de TikTok.
 
 1. **Mac.** Abra o menu Apple e escolha **Sobre Este Mac**. Para um chip da série M, baixe Apple Silicon. Para um processador Intel, baixe Intel. Os pacotes exigem macOS 13.5 ou posterior. Esta versão de teste ainda não tem assinatura Developer ID nem notarização da Apple.
-2. **Debian ou Ubuntu.** Baixe o arquivo `.deb` para x86-64. Na pasta do download, execute `sudo apt install ./OpenSocial-0.1.0-linux-amd64.deb` para instalar o app e suas dependências.
-3. **Windows.** O instalador ainda não está disponível nesta versão de teste.
+2. **Debian ou Ubuntu.** Baixe o arquivo `.deb` para x86-64. Na pasta do download, execute `sudo apt install ./OpenSocial-0.1.1-linux-amd64.deb` para instalar o app e suas dependências.
+3. **Windows.** No Windows x64, execute o instalador `OpenSocial-0.1.1-windows-x64-unsigned.exe`. Esta pré-release usa um instalador sem assinatura Authenticode. Para conferir a integridade, compare o resultado de `Get-FileHash .\OpenSocial-0.1.1-windows-x64-unsigned.exe -Algorithm SHA256` com `SHA256SUMS.txt`.
 
 ## No estúdio
 
 1. Instale o pacote do OpenSocial para seu sistema e abra o aplicativo. O perfil local guarda os dados e processa a fila no computador. Para usar um servidor próprio, selecione sua origem HTTPS nas configurações do desktop. Desktop, CLI e MCP compartilham o perfil selecionado. Verifique a instalação com `opensocial --help` no terminal.
-2. Em **Criar uma conta**, informe nome, e-mail e senha e confira os termos. Depois de entrar, selecione o workspace na barra lateral. Se recebeu um convite, abra o link usando a conta do e-mail convidado.
+2. No desktop 0.1.1, o estúdio pessoal abre automaticamente. Se já havia contas nesta instalação, entre uma vez com a conta que quer manter. Em um servidor ou na Cloud, entre ou escolha **Criar uma conta**. Abra convites com a conta do e-mail convidado.
 
 ## Conferir o resultado
 
-O chat indica que o estúdio abriu. Se sua biblioteca parece vazia, confira o workspace e o projeto selecionados. Para encerrar a sessão use **Sair**.
+O chat indica que o estúdio abriu. Se sua biblioteca parece vazia, confira o workspace e o projeto selecionados. No servidor, use **Sair** para encerrar a sessão.
 
 ## Perfil e fila local
 
