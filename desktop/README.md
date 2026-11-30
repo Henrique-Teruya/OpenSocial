@@ -26,7 +26,7 @@ Preserve a chave que criptografou as conexões na origem. Se a instalação usav
 
 ## Construir um instalador
 
-O fluxo **OpenSocial desktop installers** no GitHub Actions gera artefatos para macOS Intel e Apple Silicon, Windows x64 e Linux x64. Execute pelo painel Actions. A geração de artefatos fica separada da publicação da release. O pacote Linux x64 usa Debian 12 como sistema de compilação e depende do WebKitGTK 4.1. O instalador Windows inclui o bootstrapper oficial do WebView2, que requer internet durante a instalação quando o runtime estiver ausente.
+O fluxo **OpenSocial desktop installers** no GitHub Actions gera artefatos para macOS Intel e Apple Silicon, Windows x64 e Linux x64. Execute pelo painel Actions. A geração de artefatos fica separada da publicação da release. O pacote Linux x64 usa Debian 12 como sistema de compilação e depende do WebKitGTK 4.1.
 
 Para compilar no macOS, use Rust estável, Node 24 e as ferramentas de desenvolvimento do Xcode. Para Linux x64, siga a seção Debian e Ubuntu abaixo.
 
@@ -44,7 +44,26 @@ O empacotador lê a licença que acompanha a distribuição oficial do Node. Em 
 
 Configure as variáveis de repositório `OPENSOCIAL_AUTH_URL` e `OPENSOCIAL_AUTH_NETWORKS` ao ativar o serviço oficial, além dos indicadores de capacidade do TikTok. Apenas configurações públicas entram no pacote. O modo de simulação permite testar o ciclo de publicação na instalação local.
 
-Para candidatos públicos, habilite a opção de assinatura no workflow. O macOS requer Developer ID Application e Developer ID Installer em `APPLE_SIGNING_P12`, a senha em `APPLE_SIGNING_PASSWORD`, as identidades `APPLE_APP_IDENTITY` e `APPLE_INSTALLER_IDENTITY` e as credenciais `APPLE_NOTARY_KEY_P8`, `APPLE_NOTARY_KEY_ID` e `APPLE_NOTARY_ISSUER`. O Windows usa o certificado Authenticode em `WINDOWS_SIGNING_PFX` e `WINDOWS_SIGNING_PASSWORD`. Os dois arquivos de certificado usam Base64. Os pacotes locais sem assinatura recebem o sufixo `-unsigned`.
+Para assinar e notarizar os pacotes macOS, habilite `sign` no workflow. Use Developer ID Application e Developer ID Installer em `APPLE_SIGNING_P12` (Base64), a senha em `APPLE_SIGNING_PASSWORD`, as identidades `APPLE_APP_IDENTITY` e `APPLE_INSTALLER_IDENTITY` e as credenciais `APPLE_NOTARY_KEY_P8`, `APPLE_NOTARY_KEY_ID` e `APPLE_NOTARY_ISSUER`.
+
+## Windows 10 e 11 x64
+
+No GitHub Actions, marque `windows_only` para gerar o candidato privado para PCs Intel e AMD. O artefato **OpenSocial-windows-x64** contém o instalador `-unsigned.exe` e seu SHA-256. O Windows Server usado na automação compila, instala, abre a janela, testa o CLI e verifica atualização, remoção e reinstalação. Use os PCs com Windows 10 22H2 (ESU) e Windows 11 para a aceitação do candidato.
+
+1. Com uma conta comum, instale pelo `.exe`, abra pelo menu Iniciar e rode `opensocial --help` em novas sessões do PowerShell e do Prompt de Comando. Em um perfil de teste, inclua espaços e acentos no caminho. Com o WebView2 presente, confirme a instalação sem internet. Em uma máquina sem WebView2, confira o erro sem internet e a instalação ao reconectar.
+2. Crie uma conta na instalação local. Execute `opensocial login`, entre nesse mesmo estúdio no navegador e aceite a autorização. Em um novo terminal confirme a sessão com `opensocial doctor --json` e conecte o MCP local como `opensocial mcp`. Verifique que a delegação persiste no perfil Windows e teste o login no perfil de servidor próprio via HTTPS.
+3. Use um vídeo de teste e uma conta de simulação. Agende uma publicação, feche a janela e confirme o envio. Confira a fila após reiniciar o serviço e após entrar no Windows com a opção de inicialização automática habilitada.
+4. Atualize com uma janela e a fila abertas. Reabra o app, verifique biblioteca e histórico, desinstale e confira a remoção do atalho e do comando em um novo terminal. Reinstale e confira os dados preservados. Registre a versão de cada sistema, o SHA-256 do instalador e o resultado dos passos.
+
+### Assinar e publicar para Windows
+
+Em uma máquina Windows autorizada, extraia o artefato **OpenSocial-windows-x64-signing-input** na sua própria pasta. Compare `source-commit.txt` com o commit do candidato aprovado. Com NSIS, SignTool do Windows SDK e uma identidade Authenticode pública acessível pelo repositório de certificados do usuário, execute na raiz do artefato:
+
+```powershell
+./desktop/install/windows.ps1 -SigningThumbprint ID_DA_IDENTIDADE
+```
+
+O passo gera `OpenSocial-<versão>-windows-x64.exe` e seu SHA-256. Verifique também a assinatura de `Uninstall.exe` após instalar. Repita instalação e atualização com esse arquivo exato nos dois PCs. Só depois publique uma nova pré-release no repositório público de downloads com o arquivo assinado, o SHA-256 e o código correspondente. Atualize a página de downloads e os guias em português e inglês somente após verificar os arquivos publicados.
 
 ## Atualizar e desinstalar
 

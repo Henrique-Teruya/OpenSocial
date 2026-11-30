@@ -8,7 +8,12 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cd "$work"
 curl -fLsS --retry 3 https://ffmpeg.org/releases/ffmpeg-8.1.tar.xz -o ffmpeg.tar.xz
-echo 'b072aed6871998cce9b36e7774033105ca29e33632be5b6347f3206898e0756a  ffmpeg.tar.xz' | shasum -a 256 -c -
+checksum='b072aed6871998cce9b36e7774033105ca29e33632be5b6347f3206898e0756a  ffmpeg.tar.xz'
+if command -v sha256sum >/dev/null; then
+  printf '%s\n' "$checksum" | sha256sum -c -
+else
+  printf '%s\n' "$checksum" | shasum -a 256 -c -
+fi
 tar xf ffmpeg.tar.xz
 cd ffmpeg-8.1
 suffix=''
