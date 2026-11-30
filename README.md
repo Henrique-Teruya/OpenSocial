@@ -127,11 +127,23 @@ npm run cli -- delivery health --json
 
 Para atualizar, faça uma cópia consistente do PostgreSQL e das mídias, preserve o `.env` com o mesmo `APP_SECRET`, obtenha a versão desejada e reaplique o mesmo comando `up -d --build` no mesmo projeto Compose. Verifique `/health`, a biblioteca e os destinos pendentes após o reinício. O guia de operação detalha a restauração em volumes separados e o tratamento de trabalhos vencidos. [Backup e restauração](docs/09-security-deployment.md#backup-e-restauração)
 
-### Painel de usuários do Better Auth
+### Autenticação e organizações do Better Auth
+
+Em servidores, na Cloud e no ambiente de desenvolvimento web, o login usa Better Auth com e-mail e senha. O plugin `organization` usa os workspaces e membros existentes: a migração mantém os IDs, contas conectadas, projetos, configurações e convites anteriores. A seleção do estúdio fica na sessão e no perfil do usuário no banco, para retomar o mesmo workspace após sair e entrar novamente, inclusive em outro navegador. As funções continuam sendo `owner`, `editor` e `viewer`.
+
+Mantenha o mesmo banco (`DATABASE_URL` ou `DATA_DIR`, padrão `.data`) e o mesmo `APP_SECRET` entre reinícios. Essa chave também protege as credenciais das redes conectadas. O cadastro pertence à instalação em que foi criado. `PUBLIC_URL` deve corresponder à origem usada no navegador; o frontend encaminha `/api/auth` para a API na mesma origem.
 
 Para conectar o Better Auth Infrastructure a um servidor, configure `BETTER_AUTH_API_KEY` no arquivo privado `.env` e recrie a API com `docker compose up -d --build api`. No projeto do Better Auth, cadastre a URL HTTPS do servidor. O painel consulta os usuários dessa instalação.
 
-Para validar a instalação local na porta 3000, vincule o agente à sua conta ngrok. Execute `npx ngrok http 3000 --traffic-policy-file scripts/ngrok-better-auth.yml --inspect=false` e use a URL HTTPS exibida como **Base URL** no Better Auth. Se a configuração do ngrok estiver em um arquivo privado do projeto, acrescente `--config .data/ngrok.yml`. O campo **Base Path** usa `/api/auth`. A política encaminha somente as rotas do painel.
+O plugin `dash` é ativado quando essa chave está configurada; login e organizações funcionam sem ela. Em desenvolvimento, `npm run dev` carrega o `.env`. Para executar a API isoladamente com esse arquivo, use `node --env-file=.env --import tsx apps/api/main.ts`.
+
+Valide a migração e a persistência com `node --import tsx --test tests/auth.test.ts`. Com o frontend em execução, `npm run test:auth:browser` verifica cadastro, logout e retorno ao estúdio usando um banco temporário. Use `BROWSER_CHANNEL=chrome` para executar com o Chrome instalado, ou instale o Chromium com `npx playwright install chromium`. `OPENSOCIAL_AUTH_BROWSER_URL` permite indicar outra origem local do frontend.
+
+Para iniciar o túnel automaticamente com `npm run dev`, instale o agente ngrok e configure sua conta nele. Defina `BETTER_AUTH_TUNNEL_URL=https://SEU-DOMINIO.ngrok-free.dev` no `.env`, usando a mesma **Base URL** cadastrada no Better Auth. O campo **Base Path** usa `/api/auth`. O comando aguarda a API responder, inicia o túnel para a porta de `PORT` e encerra o agente ao parar o OpenSocial. A política em `scripts/ngrok-better-auth.yml` encaminha somente as rotas protegidas do painel e a inspeção de requisições fica desativada.
+
+O executável é procurado em `.data/bin/ngrok` (`ngrok.exe` no Windows) e depois no `PATH`. `BETTER_AUTH_NGROK_BIN` permite indicar outro caminho. A configuração privada `.data/ngrok.yml` é usada quando existe; `BETTER_AUTH_NGROK_CONFIG` permite indicar outro arquivo. Sem arquivo específico, o agente usa sua configuração padrão. Mantenha os tokens apenas nesses arquivos privados. Deixe `BETTER_AUTH_TUNNEL_URL` vazio para desativar o início automático.
+
+O túnel precisa permanecer em execução para o dashboard consultar os usuários do banco local. Se o agente falhar, o OpenSocial continua funcionando localmente e informa o erro no terminal. Ao mudar a porta, basta reiniciar `npm run dev`; o túnel acompanha a configuração. Se a URL pública mudar, atualize também a **Base URL** do projeto. Um túnel offline pode aparecer como **Connection Failed** junto de **Dash Plugin Not Enabled**, mesmo quando o plugin está habilitado na API.
 
 ## Agendar lotes de vídeo
 
