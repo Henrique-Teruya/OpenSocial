@@ -7,7 +7,7 @@ import { operations } from './operations.ts'
 import { Fault } from './config.ts'
 export type Runner = (name: string, args: Record<string, unknown>, key?: string) => Promise<any>
 export function mcpServer(run: Runner) {
-  const server = new McpServer({ name: 'opensocial', version: '0.1.0' })
+  const server = new McpServer({ name: 'opensocial', version: '0.1.1' })
   server.registerResource(
     'tiktok-skills',
     new ResourceTemplate('opensocial://skills/{name}', {

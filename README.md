@@ -4,13 +4,13 @@ Agende vídeos prontos no TikTok, Instagram e YouTube, consulte o calendário e 
 
 ## Instalação
 
-A [página de downloads](https://opensocial-two.vercel.app/#instalacao) oferece a versão de teste 0.1.0 para macOS Apple Silicon, macOS Intel e Debian/Ubuntu x86-64. O instalador para Windows está em preparação. O [guia do desktop](desktop/README.md) descreve a compilação e o empacotamento. Os instaladores, o código correspondente e os arquivos de verificação ficam na [distribuição pública](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases). O instalador inclui o CLI, o runtime local, o serviço de publicação, o manual offline e oito skills de TikTok. A publicação real em cada rede depende da liberação do app de desenvolvedor correspondente.
+A [pré-release 0.1.1](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases/tag/v0.1.1-test.1) oferece instaladores de teste para macOS Apple Silicon e Intel, Windows x64 e Debian/Ubuntu x86-64. O [guia do desktop](desktop/README.md) descreve a compilação e o empacotamento. Os instaladores, o código correspondente e os arquivos de verificação ficam na [distribuição pública](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases). O instalador inclui o CLI, o runtime local, o serviço de publicação, o manual offline e oito skills de TikTok. A publicação real em cada rede depende da liberação do app de desenvolvedor correspondente.
 
-Abra OpenSocial e escolha **meu computador** ou indique a origem HTTPS de uma instalação própria. Crie sua conta naquela instalação. A biblioteca e os agendamentos pertencem ao perfil em que foram criados. Fechar a janela mantém o serviço local em segundo plano. Uma máquina desligada, suspensa ou sem internet pode perder a janela de envio. Atrasos acima de cinco minutos em publicações ainda não iniciadas exigem revisão. No modo servidor, o servidor precisa ter recebido o arquivo e estar ligado na hora agendada.
+No desktop 0.1.1, abra o aplicativo ou execute a CLI diretamente. O primeiro acesso cria um estúdio privado para o usuário do sistema, sem pedir nome, e-mail ou senha. Ao atualizar de uma versão que tinha cadastro, abra o aplicativo e confirme a conta existente uma vez. Para usar um servidor próprio ou Cloud, escolha a origem HTTPS em **Instalação e serviço** e entre com a conta daquele servidor. A biblioteca e os agendamentos pertencem ao perfil em que foram criados. Fechar a janela mantém o serviço local em segundo plano. Uma máquina desligada, suspensa ou sem internet pode perder a janela de envio. Atrasos acima de cinco minutos em publicações ainda não iniciadas exigem revisão. No modo servidor, o servidor precisa ter recebido o arquivo e estar ligado na hora agendada.
 
 ```sh
 opensocial profile show
-opensocial login
+opensocial doctor --json
 opensocial accounts list --json
 opensocial skills list
 opensocial docs read agents
@@ -28,34 +28,122 @@ opensocial agents setup claude
 opensocial agents setup antigravity
 ```
 
-No modo manual do cliente MCP, use o comando `opensocial` e o argumento `mcp`. Para um servidor remoto, a rota `/mcp` também oferece OAuth com PKCE. O CLI lê a delegação do cofre do sistema. Na edição de desenvolvimento para Linux, esse cofre usa Secret Service e `secret-tool`.
+No modo manual do cliente MCP, use o comando `opensocial` e o argumento `mcp`. Para um servidor remoto, a rota `/mcp` também oferece OAuth com PKCE. O desktop fornece delegações locais independentes para CLI e MCP. O painel de integrações permite limitar ou revogar o acesso. Com um perfil remoto, use `opensocial login` para autorizar as ferramentas no navegador e guardar a delegação no cofre do sistema. Na edição de desenvolvimento para Linux, esse cofre usa Secret Service e `secret-tool`.
 
 ## Contas sociais
 
 Em **Contas**, selecione a rede e abra a autorização. Quando houver um código na tela, digite-o no navegador, autorize a conta e volte para **Concluí a autorização**. Em uma instalação com autorização gerenciada, o cadastro de desenvolvedor pertence ao OpenSocial. A opção avançada em Configurações aceita credenciais próprias por workspace.
 
-Para habilitar a autorização gerenciada após a aprovação dos provedores:
+A conexão gerenciada depende da rede habilitada pelo operador. O instalador inclui os adaptadores. A distribuição de teste, por si só, não assegura acesso público. A pessoa que usa o OpenSocial autoriza a **conta social** no navegador. O administrador só precisa de um **aplicativo de desenvolvedor** para a modalidade de credenciais próprias. Um fork independente pode registrar seu próprio aplicativo. O acesso gerenciado segue o produto e o uso aprovados pela plataforma.
+
+| Rede | Configuração de um operador com credenciais próprias |
+| --- | --- |
+| YouTube | Ative YouTube Data API v3 e YouTube Analytics API. Cadastre um cliente OAuth web e o retorno `PUBLIC_URL/api/social/youtube/callback`. Autorize upload, leitura do canal e analytics para os recursos correspondentes. |
+| Instagram | Use uma conta Business ou Creator. Para Login Unificado, cadastre o ID e o segredo Meta, o ID da configuração e o retorno HTTPS `PUBLIC_URL/api/social/instagram/callback`. A configuração precisa incluir publicação e insights para oferecer as duas funções. |
+| TikTok | Cadastre Login Kit Web e o retorno HTTPS `PUBLIC_URL/api/social/tiktok/callback`. Direct Post usa `video.publish`. Os escopos opcionais `video.list` e `user.info.stats` habilitam leitura de vídeos públicos e seguidores. A revisão de privacidade e consentimento ocorre por vídeo. |
+
+Configure as credenciais em **Configurações → Aplicativos das redes sociais** ou use as variáveis de `.env.example`. No fluxo local de credenciais próprias, Instagram e TikTok precisam do retorno HTTPS exibido no painel. No TikTok, habilite apenas capacidades concedidas à sua integração. A ativação de uma variável local não concede permissão no provedor. [Configuração por rede e callback local](docs/09-security-deployment.md#configurar-as-redes)
+
+**Operadores do serviço de autorização** podem configurar uma instalação de homologação com os passos abaixo. Antes de oferecer o serviço a terceiros, valide o modelo de instalação e distribuição com cada plataforma. A implementação atual entrega um token de acesso da rede à instalação que o usuário autorizou.
+
 
 1. No servidor HTTPS do operador, configure `PUBLIC_URL`, um `APP_SECRET` persistente e exclusivo, as credenciais oficiais das redes e `OPENSOCIAL_AUTH_SERVER=true`. Registre no provedor o retorno `https://SEU-DOMINIO/api/broker/callback/youtube`, `/instagram` ou `/tiktok`, substituindo o último segmento para cada rede.
 2. Nas instalações e nos pacotes de distribuição, defina `OPENSOCIAL_AUTH_URL` com a origem HTTPS do operador e `OPENSOCIAL_AUTH_NETWORKS` com as redes liberadas, separadas por vírgulas. Os clientes recebem esses dois parâmetros públicos. As chaves de desenvolvedor ficam no servidor de autorização.
 3. Homologue conexão, renovação, publicação e métricas em contas autorizadas. Para TikTok, configure também o modo `TIKTOK_POSTING` e os escopos de leitura aprovados no serviço de autorização e na instalação. Para Instagram local, use Login Unificado com upload direto. Instalações que usam a integração antiga de Reels precisam de um endereço público HTTPS para o arquivo.
 
-## Desenvolvimento e servidor próprio
+## Executar pelo código-fonte
+
+Baixe `OpenSocial-0.1.1-source.tar.gz` e `SHA256SUMS.txt` na mesma pasta. Os comandos abaixo usam um shell de macOS ou Linux. [Arquivos da pré-release](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases/tag/v0.1.1-test.1)
+
+```sh
+arquivo=OpenSocial-0.1.1-source.tar.gz
+awk -v f="$arquivo" '$2 == f' SHA256SUMS.txt | shasum -a 256 -c - &&
+  tar -xzf "$arquivo" && cd OpenSocial-0.1.1
+```
+
+Em Linux com GNU coreutils, use `sha256sum -c -` no lugar de `shasum -a 256 -c -`.
+
+O pacote 0.1.1 gerado com `npm run package:source` inclui os guias, os testes e o contexto completo do Docker. A CI extrai e exercita esse mesmo arquivo antes de entregá-lo como artefato.
+
+### No computador, sem Docker
+
+Instale Node.js 24 com npm, FFmpeg e FFprobe no PATH. Na pasta de `package.json`, instale as dependências e inicie o estúdio.
 
 ```sh
 npm ci
 ENABLE_SIMULATED=true npm run dev
 ```
 
-O desenvolvimento usa Node 24, FFmpeg e FFprobe, banco embutido em `.data/` e interface em `http://localhost:3000/estudio`. Em **Contas** adicione um destino de simulação. Envie um vídeo na biblioteca, revise a prévia e acompanhe o envio pelo calendário.
+Abra `http://localhost:3000/estudio`, crie a conta **nesta instalação** e adicione um destino de simulação em **Contas**. Importe um vídeo, confira a prévia e acompanhe o estado no calendário. O comando inicia a interface, a API com o publicador e a ponte de IA. Deixe-o em execução para processar a fila. A biblioteca, o banco PGlite e, na configuração padrão, a chave da instalação ficam em `.data/`.
 
-Para um servidor próprio, execute `npm run setup` e `docker compose up -d --build`. Configure HTTPS e `PUBLIC_URL` para acesso externo. O modo padrão libera o workspace local ou self-hosted sem assinatura do OpenSocial. O serviço de hospedagem gerenciada é futuro. A atualização de uma instalação existente usa o mesmo armazenamento e aplica as migrações ao banco. Faça backup do banco, da chave da instalação e dos vídeos antes de atualizar.
+Em outro terminal, na mesma pasta, autorize o CLI. O login abre o navegador e salva a delegação no cofre do sistema. No Linux, disponibilize o Secret Service e o utilitário `secret-tool` no computador em que o CLI roda.
 
-### Painel de usuários do Better Auth
+```sh
+npm run cli -- login --url http://localhost:3000
+npm run cli -- accounts list --json
+npm run cli -- skills list
+OPENSOCIAL_CLI_PATH="$PWD/scripts/opensocial.mjs" npm run cli -- agents setup codex
+```
+
+Abra uma nova sessão do Codex e consulte `agents_connection`. O caminho absoluto aponta para esta cópia do fonte. No desktop instalado, use diretamente `opensocial agents setup codex`. A conexão de uma rede real pelo titular e a autorização do provedor de IA são etapas independentes do login no estúdio.
+
+### Em um servidor próprio com HTTPS
+
+Use um host que permaneça ligado, Docker Engine com Compose v2 e Node.js 24 com npm para gerar o arquivo de configuração. Na raiz do projeto, execute `npm run setup`. Ele cria um `.env` privado com chaves aleatórias na primeira execução. Guarde esse arquivo com o backup.
+
+Para testar apenas no próprio host, mantenha `PUBLIC_URL=http://localhost:3000` e rode `docker compose up -d --build`. Para acesso externo com o Caddy fornecido, aponte o DNS do domínio para o servidor, disponibilize as portas 80 e 443 e **acrescente ou atualize** estes valores no `.env`. Preserve as chaves que o setup gerou.
+
+```dotenv
+STUDIO_HOST=social.exemplo.com
+PUBLIC_URL=https://social.exemplo.com
+BILLING_MODE=local
+```
+
+Substitua o domínio e use os mesmos dois arquivos Compose nas operações desse servidor.
+
+```sh
+docker compose -f compose.yaml -f compose.hosted.yaml config -q
+docker compose -f compose.yaml -f compose.hosted.yaml up -d --build
+docker compose -f compose.yaml -f compose.hosted.yaml ps
+curl -fsS https://social.exemplo.com/health
+```
+
+Abra `https://social.exemplo.com/estudio` e crie a conta na instalação. O banco PostgreSQL, o Redis e o armazenamento S3 usam volumes do servidor. O publicador roda no serviço `worker`. Em caso de atraso, consulte `docker compose -f compose.yaml -f compose.hosted.yaml logs --tail=80 api worker`. No desktop do usuário, selecione o perfil do servidor para que CLI, MCP e painel consultem a mesma biblioteca.
+
+```sh
+opensocial profile use https://social.exemplo.com
+opensocial login
+opensocial doctor --json
+opensocial delivery health --json
+```
+
+Se usar o CLI pelo fonte no seu computador, indique a mesma origem nas chamadas. Para um cliente MCP que inicia processos fora desse terminal, configure o executável absoluto `scripts/opensocial.mjs` com os argumentos `mcp --url https://social.exemplo.com` no cliente.
+
+```sh
+export OPENSOCIAL_URL=https://social.exemplo.com
+npm run cli -- login --url "$OPENSOCIAL_URL"
+npm run cli -- delivery health --json
+```
+
+Para atualizar, faça uma cópia consistente do PostgreSQL e das mídias, preserve o `.env` com o mesmo `APP_SECRET`, obtenha a versão desejada e reaplique o mesmo comando `up -d --build` no mesmo projeto Compose. Verifique `/health`, a biblioteca e os destinos pendentes após o reinício. O guia de operação detalha a restauração em volumes separados e o tratamento de trabalhos vencidos. [Backup e restauração](docs/09-security-deployment.md#backup-e-restauração)
+
+### Autenticação e organizações do Better Auth
+
+Em servidores, na Cloud e no ambiente de desenvolvimento web, o login usa Better Auth com e-mail e senha. O plugin `organization` usa os workspaces e membros existentes: a migração mantém os IDs, contas conectadas, projetos, configurações e convites anteriores. A seleção do estúdio fica na sessão e no perfil do usuário no banco, para retomar o mesmo workspace após sair e entrar novamente, inclusive em outro navegador. As funções continuam sendo `owner`, `editor` e `viewer`.
+
+Mantenha o mesmo banco (`DATABASE_URL` ou `DATA_DIR`, padrão `.data`) e o mesmo `APP_SECRET` entre reinícios. Essa chave também protege as credenciais das redes conectadas. O cadastro pertence à instalação em que foi criado. `PUBLIC_URL` deve corresponder à origem usada no navegador; o frontend encaminha `/api/auth` para a API na mesma origem.
 
 Para conectar o Better Auth Infrastructure a um servidor, configure `BETTER_AUTH_API_KEY` no arquivo privado `.env` e recrie a API com `docker compose up -d --build api`. No projeto do Better Auth, cadastre a URL HTTPS do servidor. O painel consulta os usuários dessa instalação.
 
-Para validar a instalação local na porta 3000, vincule o agente à sua conta ngrok. Execute `npx ngrok http 3000 --traffic-policy-file scripts/ngrok-better-auth.yml --inspect=false` e use a URL HTTPS exibida como **Base URL** no Better Auth. Se a configuração do ngrok estiver em um arquivo privado do projeto, acrescente `--config .data/ngrok.yml`. O campo **Base Path** usa `/api/auth`. A política encaminha somente as rotas do painel.
+O plugin `dash` é ativado quando essa chave está configurada; login e organizações funcionam sem ela. Em desenvolvimento, `npm run dev` carrega o `.env`. Para executar a API isoladamente com esse arquivo, use `node --env-file=.env --import tsx apps/api/main.ts`.
+
+Valide a migração e a persistência com `node --import tsx --test tests/auth.test.ts`. Com o frontend em execução, `npm run test:auth:browser` verifica cadastro, logout e retorno ao estúdio usando um banco temporário. Use `BROWSER_CHANNEL=chrome` para executar com o Chrome instalado, ou instale o Chromium com `npx playwright install chromium`. `OPENSOCIAL_AUTH_BROWSER_URL` permite indicar outra origem local do frontend.
+
+Para iniciar o túnel automaticamente com `npm run dev`, instale o agente ngrok e configure sua conta nele. Defina `BETTER_AUTH_TUNNEL_URL=https://SEU-DOMINIO.ngrok-free.dev` no `.env`, usando a mesma **Base URL** cadastrada no Better Auth. O campo **Base Path** usa `/api/auth`. O comando aguarda a API responder, inicia o túnel para a porta de `PORT` e encerra o agente ao parar o OpenSocial. A política em `scripts/ngrok-better-auth.yml` encaminha somente as rotas protegidas do painel e a inspeção de requisições fica desativada.
+
+O executável é procurado em `.data/bin/ngrok` (`ngrok.exe` no Windows) e depois no `PATH`. `BETTER_AUTH_NGROK_BIN` permite indicar outro caminho. A configuração privada `.data/ngrok.yml` é usada quando existe; `BETTER_AUTH_NGROK_CONFIG` permite indicar outro arquivo. Sem arquivo específico, o agente usa sua configuração padrão. Mantenha os tokens apenas nesses arquivos privados. Deixe `BETTER_AUTH_TUNNEL_URL` vazio para desativar o início automático.
+
+O túnel precisa permanecer em execução para o dashboard consultar os usuários do banco local. Se o agente falhar, o OpenSocial continua funcionando localmente e informa o erro no terminal. Ao mudar a porta, basta reiniciar `npm run dev`; o túnel acompanha a configuração. Se a URL pública mudar, atualize também a **Base URL** do projeto. Um túnel offline pode aparecer como **Connection Failed** junto de **Dash Plugin Not Enabled**, mesmo quando o plugin está habilitado na API.
 
 ## Agendar lotes de vídeo
 

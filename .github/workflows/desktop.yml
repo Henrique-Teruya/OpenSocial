@@ -2,24 +2,35 @@ name: OpenSocial desktop installers
 on:
   workflow_dispatch:
     inputs:
+      windows_only:
+        type: boolean
+        description: Build only the private Windows x64 candidate
+        default: false
       sign:
         type: boolean
-        description: Sign and notarize release candidates
+        description: Sign and notarize macOS candidates
         default: false
 permissions:
   contents: read
 jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run package:source
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenSocial-source
+          path: desktop/dist/source/
+          if-no-files-found: error
   installer:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-15
-            artifact: macos-arm64
-          - os: macos-15-intel
-            artifact: macos-x64
-          - os: windows-2022
-            artifact: windows-x64
+        include: ${{ fromJSON(inputs.windows_only && '[{"os":"windows-2022","artifact":"windows-x64"}]' || '[{"os":"macos-15","artifact":"macos-arm64"},{"os":"macos-15-intel","artifact":"macos-x64"},{"os":"windows-2022","artifact":"windows-x64"}]') }}
     runs-on: ${{ matrix.os }}
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.5"
@@ -54,7 +65,10 @@ jobs:
           node -e "fetch('https://raw.githubusercontent.com/nodejs/node/'+process.version+'/LICENSE').then(async r=>{if(!r.ok)throw Error(r.status);require('node:fs').writeFileSync('desktop/dist/Node-LICENSE',await r.text())})"
           OPENSOCIAL_NODE_LICENSE=desktop/dist/Node-LICENSE OPENSOCIAL_MEDIA_BIN=desktop/dist/media/bin node desktop/package.mjs
       - run: cargo build --locked --release --manifest-path desktop/Cargo.toml
+      - run: npx playwright install chromium
       - run: node desktop/smoke.mjs
+        env:
+          OPENSOCIAL_TEST_BROWSER: "1"
       - if: runner.os == 'macOS' && inputs.sign
         name: Load Apple signing credentials
         env:
@@ -85,33 +99,9 @@ jobs:
           if [[ "$SIGN_REQUESTED" == true ]]; then : "${APPLE_APP_IDENTITY:?Missing signing identity}"; fi
           bash desktop/install/macos.sh
       - if: runner.os == 'Windows'
-        env:
-          WIN_CERT: ${{ inputs.sign && secrets.WINDOWS_SIGNING_PFX || '' }}
-          WIN_PASSWORD: ${{ inputs.sign && secrets.WINDOWS_SIGNING_PASSWORD || '' }}
-          SIGN_REQUESTED: ${{ inputs.sign }}
+        name: Build unsigned Windows candidate
         shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile desktop/dist/WebView2Bootstrapper.exe
-          $provider = Get-AuthenticodeSignature desktop/dist/WebView2Bootstrapper.exe
-          if ($provider.Status -ne 'Valid' -or $provider.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'Invalid WebView2 installer signature' }
-          $version = node -p "require('./package.json').version"
-          if ($env:SIGN_REQUESTED -eq 'true') {
-            if (-not $env:WIN_CERT) { throw 'Missing signing certificate' }
-            $pfx = "$env:RUNNER_TEMP\signing.pfx"
-            [IO.File]::WriteAllBytes($pfx,[Convert]::FromBase64String($env:WIN_CERT))
-            $tool = (Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' | Sort-Object FullName -Descending | Select-Object -First 1).FullName
-            function Sign($file) {
-              & $tool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfx /p $env:WIN_PASSWORD $file
-              if ($LASTEXITCODE) {throw 'Signing failed'}
-            }
-            Sign 'desktop/target/release/opensocial.exe'
-            Sign 'desktop/target/release/opensocial-desktop.exe'
-          }
-          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "/DVERSION=$version" desktop/install/windows.nsi
-          if ($LASTEXITCODE) { throw 'NSIS failed' }
-          $out="desktop/dist/OpenSocial-$version-windows-x64.exe"
-          if ($env:SIGN_REQUESTED -eq 'true') { Sign $out } else { Rename-Item $out "OpenSocial-$version-windows-x64-unsigned.exe" }
+        run: ./desktop/install/windows.ps1
       - if: runner.os == 'macOS'
         name: Verify macOS package payload
         run: |
@@ -121,49 +111,32 @@ jobs:
           for binary in "$app/Contents/MacOS/"* "$app/Contents/Resources/runtime/bin/"*; do
             codesign --verify --strict "$binary"
           done
-          OPENSOCIAL_TEST_CLI="$app/Contents/MacOS/opensocial" node desktop/smoke.mjs
+          sudo installer -pkg desktop/dist/*.pkg -target /
+          test "$(readlink /usr/local/bin/opensocial)" = "/Applications/OpenSocial.app/Contents/MacOS/opensocial"
+          OPENSOCIAL_TEST_CLI=/usr/local/bin/opensocial node desktop/smoke.mjs
       - if: runner.os == 'Windows'
-        name: Install, verify and uninstall Windows package
+        name: Stage executables for Windows signing
         shell: pwsh
         run: |
-          $ErrorActionPreference='Stop'
-          $pkg=(Get-ChildItem desktop/dist/OpenSocial*.exe).FullName
-          $dir="$env:LOCALAPPDATA\Programs\OpenSocial"
-          $p=Start-Process -FilePath $pkg -ArgumentList /S -PassThru -Wait
-          if ($p.ExitCode -ne 0) {throw 'Installer failed'}
-          $userPath=[Environment]::GetEnvironmentVariable('Path','User')
-          if (($userPath -split ';') -notcontains $dir) { throw 'CLI directory absent from user PATH' }
-          $env:Path="$userPath;$env:Path"
-          $env:OPENSOCIAL_TEST_CLI=(Get-Command opensocial.exe -CommandType Application).Source
-          if ($env:OPENSOCIAL_TEST_CLI -ne "$dir\opensocial.exe") { throw 'Wrong CLI resolved from PATH' }
-          & "$dir\runtime\bin\node.exe" desktop/smoke.mjs
-          if ($LASTEXITCODE) { throw 'Installed CLI failed' }
-          $env:OPENSOCIAL_DESKTOP_HOME=Join-Path $env:RUNNER_TEMP 'opensocial-window-test'
-          $env:WEBVIEW2_USER_DATA_FOLDER=Join-Path $env:RUNNER_TEMP 'opensocial-webview-test'
-          $gui=Start-Process -FilePath "$dir\opensocial-desktop.exe" -PassThru
-          try {
-            $ready=$false
-            foreach ($attempt in 1..60) {
-              $gui.Refresh()
-              if ($gui.HasExited) { throw "Desktop exited before opening its window: $($gui.ExitCode)" }
-              if ($gui.MainWindowTitle -like 'OpenSocial*') {
-                $webview=Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe' AND ParentProcessId=$($gui.Id)"
-                if ($webview) { $ready=$true; break }
-              }
-              Start-Sleep -Seconds 1
-            }
-            if (-not $ready) { throw 'Installed desktop did not open its WebView2 window' }
-          } finally {
-            if (-not $gui.HasExited) {
-              Start-Process -FilePath "$dir\opensocial-desktop.exe" -ArgumentList '--quit' -Wait
-              if (-not $gui.WaitForExit(20000)) { throw 'Desktop did not exit' }
-            }
-          }
-          $p=Start-Process -FilePath "$dir\Uninstall.exe" -ArgumentList '/S' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw 'Uninstaller failed' }
-          if ((Test-Path "$dir\opensocial.exe") -or (Test-Path "$dir\runtime")) { throw 'Installed files remain' }
-          $userPath=[Environment]::GetEnvironmentVariable('Path','User')
-          if (($userPath -split ';') -contains $dir) { throw 'Uninstaller did not remove its PATH entry' }
+          $stage = Join-Path $env:RUNNER_TEMP 'windows-signing'
+          New-Item -ItemType Directory -Force "$stage/desktop/install","$stage/desktop/target/release","$stage/desktop/dist" | Out-Null
+          Copy-Item package.json $stage
+          Copy-Item desktop/install/windows.nsi,desktop/install/windows.ps1,desktop/install/windows-setup.ps1 "$stage/desktop/install"
+          Copy-Item desktop/target/release/opensocial.exe,desktop/target/release/opensocial-desktop.exe "$stage/desktop/target/release"
+          Copy-Item desktop/dist/WebView2Bootstrapper.exe "$stage/desktop/dist"
+          Copy-Item -Recurse desktop/dist/runtime "$stage/desktop/dist/runtime"
+          $env:GITHUB_SHA | Set-Content "$stage/source-commit.txt" -Encoding ascii
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenSocial-windows-x64-signing-input
+          path: ${{ runner.temp }}/windows-signing
+          if-no-files-found: error
+      - if: runner.os == 'Windows'
+        name: Install, update and uninstall Windows candidate
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./desktop/install/windows-smoke.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: OpenSocial-${{ matrix.artifact }}
@@ -171,8 +144,10 @@ jobs:
           path: |
             desktop/dist/*.pkg
             desktop/dist/OpenSocial*.exe
+            desktop/dist/OpenSocial*.exe.sha256
 
   linux:
+    if: ${{ !inputs.windows_only }}
     runs-on: ubuntu-24.04
     env:
       OPENSOCIAL_AUTH_URL: ${{ vars.OPENSOCIAL_AUTH_URL }}

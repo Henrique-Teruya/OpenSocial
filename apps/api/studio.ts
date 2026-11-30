@@ -84,11 +84,10 @@ export function addStudio(app: FastifyInstance, db: Database, auth: Auth) {
         'DELETE FROM studio_pairings WHERE digest=$1 AND expires_at>now() RETURNING digest',
         [hash(ticket)],
       )
-      const member = await one(
-        q,
-        'SELECT role FROM members WHERE workspace_id=$1 AND user_id=$2 FOR UPDATE',
-        [p.workspace, p.user],
-      )
+      await one(q, 'SELECT role FROM members WHERE workspace_id=$1 AND user_id=$2 FOR UPDATE', [
+        p.workspace,
+        p.user,
+      ])
       await q.query(
         'UPDATE grants SET revoked=true WHERE id IN (SELECT grant_id FROM studio_links WHERE workspace_id=$1 AND provider=$2 AND user_id=$3)',
         [p.workspace, p.provider, p.user],
@@ -98,9 +97,6 @@ export function addStudio(app: FastifyInstance, db: Database, auth: Auth) {
         {
           userId: p.user,
           workspaceId: p.workspace,
-          role: member.role,
-          scopes: [],
-          accounts: [],
         },
         { name: 'Chat · ' + p.provider, scopes: [], accounts: [], days: null },
       )

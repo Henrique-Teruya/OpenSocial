@@ -56,23 +56,21 @@ fn set_autostart(window: WebviewWindow, app: AppHandle, enabled: bool) -> Result
     .map_err(|e| e.to_string())
 }
 
-fn workspace(app: &AppHandle, origin: &str) -> Result<(), String> {
+fn workspace(app: &AppHandle, address: &str) -> Result<(), String> {
+    let url: tauri::Url = address.parse().map_err(|_| "URL inválida.")?;
     if let Some(old) = app.get_webview_window("workspace") {
-        if old
-            .url()
-            .map_err(|e| e.to_string())?
-            .origin()
-            .ascii_serialization()
-            == origin
-        {
-            old.show().map_err(|e| e.to_string())?;
-            return old.set_focus().map_err(|e| e.to_string());
+        if old.url().map_err(|e| e.to_string())?.origin() == url.origin() {
+            // A fresh document consumes the new one-time ticket even after session expiry.
+            if url.fragment().is_some() {
+                old.destroy().map_err(|e| e.to_string())?;
+            } else {
+                old.show().map_err(|e| e.to_string())?;
+                return old.set_focus().map_err(|e| e.to_string());
+            }
+        } else {
+            old.destroy().map_err(|e| e.to_string())?;
         }
-        old.destroy().map_err(|e| e.to_string())?;
     }
-    let url: tauri::Url = format!("{origin}/estudio")
-        .parse()
-        .map_err(|_| "URL inválida.")?;
     let allowed = url.origin();
     let win = WebviewWindowBuilder::new(app, "workspace", WebviewUrl::External(url))
         .title("OpenSocial")
@@ -111,11 +109,11 @@ async fn open_profile(
         } else {
             run(&["profile", "local"])?;
         }
-        run(&["service", "start"])
+        run(&["service", "open"])
     })
     .await
     .map_err(|e| e.to_string())??;
-    workspace(&app, data["origin"].as_str().ok_or("Instalação inválida.")?)?;
+    workspace(&app, data["url"].as_str().ok_or("Instalação inválida.")?)?;
     window.hide().map_err(|e| e.to_string())
 }
 
@@ -192,19 +190,13 @@ fn main() {
                 .build()?;
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                let selected = run(&["profile", "show"])
-                    .ok()
-                    .and_then(|v| v["selected"].as_bool())
-                    .unwrap_or(false);
-                if background || selected {
-                    if let Ok(info) = run(&["service", "start"]) {
-                        if !background {
-                            if let Some(origin) = info["origin"].as_str() {
-                                if workspace(&handle, origin).is_ok() {
-                                    if let Some(w) = handle.get_webview_window("settings") {
-                                        let _ = w.hide();
-                                    }
-                                }
+                if background {
+                    let _ = run(&["service", "start"]);
+                } else if let Ok(info) = run(&["service", "open"]) {
+                    if let Some(url) = info["url"].as_str() {
+                        if workspace(&handle, url).is_ok() {
+                            if let Some(w) = handle.get_webview_window("settings") {
+                                let _ = w.hide();
                             }
                         }
                     }

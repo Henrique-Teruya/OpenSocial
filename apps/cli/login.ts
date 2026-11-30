@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { Fault } from '../../packages/core/config.ts'
 import { StudioClient } from './client.ts'
-import { saveCredential } from './vault.ts'
+import { desktopWindowFragment, saveCredential } from './vault.ts'
 
 export async function login(
   client: StudioClient,
@@ -83,6 +83,8 @@ export async function login(
       )
     else process.stderr.write('Revise a conexão no painel do OpenSocial:\n' + auth.href + '\n')
     if (!noBrowser) {
+      // The native capability belongs only to the browser opened on this computer.
+      auth.hash = await desktopWindowFragment(client.origin)
       const platform = process.platform
       const program =
         platform === 'darwin' ? 'open' : platform === 'win32' ? 'rundll32.exe' : 'xdg-open'

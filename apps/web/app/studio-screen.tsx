@@ -28,7 +28,13 @@ import {
   ChartNoAxesColumn,
 } from 'lucide-react'
 import { Badge, Brand, Empty, Modal, PostList, Timeline } from './components'
-import { accountLabel, rpc, authCall, request, networks, type Item } from './client'
+import { accountLabel, rpc, request, networks, type Item } from './client'
+import {
+  authClient,
+  openDesktopSession,
+  restoreWorkspaceSelection,
+  selectWorkspace,
+} from './auth-client'
 import { Subscription } from './billing-panel'
 import { Chat } from './chat'
 import { Composer, type PublicationProposal } from './composer'
@@ -69,7 +75,7 @@ const titles: Record<string, string> = {
   settings: 'Configurações',
   'batch-review': 'Revisão de agendamentos',
 }
-function Login({ reload }: { reload: () => void }) {
+function Login({ reload, legacy = false }: { reload: () => void; legacy?: boolean }) {
   const [create, setCreate] = useState(false),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
@@ -102,7 +108,9 @@ function Login({ reload }: { reload: () => void }) {
           <p>
             {create
               ? 'Cadastre sua conta para abrir um workspace.'
-              : 'Consulte resultados e programe seus vídeos.'}
+              : legacy
+                ? 'Entre uma vez para vincular este computador ao seu estúdio existente.'
+                : 'Consulte resultados e programe seus vídeos.'}
           </p>
           <form
             onSubmit={async (e) => {
@@ -110,12 +118,16 @@ function Login({ reload }: { reload: () => void }) {
               setBusy(true)
               setError('')
               try {
-                await authCall(create ? 'sign-up/email' : 'sign-in/email', {
-                  email,
-                  password,
-                  ...(create ? { name } : {}),
-                })
-                localStorage.removeItem('os-workspace')
+                const result = create
+                  ? await authClient.signUp.email({
+                      email: email.trim(),
+                      password,
+                      name: name.trim(),
+                    })
+                  : await authClient.signIn.email({ email: email.trim(), password })
+                if (result.error)
+                  throw new Error(result.error.message || 'Não foi possível entrar.')
+                await restoreWorkspaceSelection()
                 reload()
               } catch (e: any) {
                 setError(e.message)
@@ -182,15 +194,17 @@ function Login({ reload }: { reload: () => void }) {
               <ArrowRight size={17} />
             </button>
           </form>
-          <button
-            className="text-button"
-            onClick={() => {
-              setCreate(!create)
-              setError('')
-            }}
-          >
-            {create ? 'Já tenho conta' : 'Criar uma conta'}
-          </button>
+          {!legacy && (
+            <button
+              className="text-button"
+              onClick={() => {
+                setCreate(!create)
+                setError('')
+              }}
+            >
+              {create ? 'Já tenho conta' : 'Criar uma conta'}
+            </button>
+          )}
         </div>
       </section>
     </main>
@@ -206,7 +220,7 @@ function AcceptInvite({ invitation }: { invitation: string }) {
         onClick={async () => {
           try {
             const r = await rpc('members_accept', { invitation })
-            localStorage.setItem('os-workspace', r.workspaceId)
+            await selectWorkspace(r.workspaceId)
             location.assign('/estudio')
           } catch (e) {
             setError((e as Error).message)
@@ -243,7 +257,18 @@ function Studio() {
   const [invite, setInvite] = useState('')
   const me = useQuery({
     queryKey: ['workspace'],
-    queryFn: () => rpc('workspace_get'),
+    queryFn: async () => {
+      // Move the selection from older installations into the authenticated session once.
+      await openDesktopSession()
+      await restoreWorkspaceSelection()
+      try {
+        return await rpc('workspace_get')
+      } catch (error: any) {
+        if (error.status === 401 && (await request('/api/v1/info')).personalDesktop)
+          throw new Error('Abra o estúdio pelo aplicativo OpenSocial neste computador.')
+        throw error
+      }
+    },
     retry: false,
   })
   const ws = me.data
@@ -386,7 +411,12 @@ function Studio() {
       return <Subscription locked />
     }
     if ((me.error as any)?.status === 401)
-      return <Login reload={() => void qc.invalidateQueries()} />
+      return (
+        <Login
+          legacy={Boolean((me.error as any)?.desktopLink)}
+          reload={() => void qc.invalidateQueries()}
+        />
+      )
     return (
       <main className="loading">
         <Brand />
@@ -397,7 +427,7 @@ function Studio() {
             void me.refetch()
           }}
         >
-          Reabrir workspace pessoal
+          Recarregar estúdio
         </button>
       </main>
     )
@@ -410,9 +440,14 @@ function Studio() {
       setPost(p.id)
     },
     zone = ws.timezone,
-    changeWs = (v: string) => {
-      localStorage.setItem('os-workspace', v)
-      location.reload()
+    changeWs = async (v: string) => {
+      try {
+        await selectWorkspace(v)
+        qc.clear()
+        location.reload()
+      } catch (error) {
+        problem(error)
+      }
     }
   return (
     <div className="shell">
@@ -488,19 +523,23 @@ function Studio() {
           >
             {dark ? <Sun size={16} /> : <Moon size={16} />} Tema {dark ? 'claro' : 'escuro'}
           </button>
-          <button
-            onClick={() =>
-              authCall('sign-out', {})
-                .then(() => {
-                  localStorage.removeItem('os-workspace')
-                  qc.clear()
-                  location.reload()
-                })
-                .catch(problem)
-            }
-          >
-            <LogOut size={16} /> Sair
-          </button>
+          {!sessionStorage.getItem('opensocial-personal') && (
+            <button
+              onClick={() =>
+                authClient
+                  .signOut()
+                  .then((result) => {
+                    if (result.error) throw new Error(result.error.message)
+                    localStorage.removeItem('os-workspace')
+                    qc.clear()
+                    location.reload()
+                  })
+                  .catch(problem)
+              }
+            >
+              <LogOut size={16} /> Sair
+            </button>
+          )}
         </div>
       </aside>
       <main className="main">
@@ -787,8 +826,8 @@ function Studio() {
             className="primary"
             onClick={() =>
               rpc('members_accept', { invitation: invite })
-                .then((r) => {
-                  localStorage.setItem('os-workspace', r.workspaceId)
+                .then(async (r) => {
+                  await selectWorkspace(r.workspaceId)
                   location.assign('/')
                 })
                 .catch(problem)

@@ -42,11 +42,48 @@ function powershell(script: string, input: string) {
   return command('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], input)
 }
 
-export async function readCredential(origin: string, allowEnvironment = true) {
+type DesktopAction = 'cli' | 'mcp' | 'window'
+let desktop:
+  | {
+      origin: string
+      request: (action: DesktopAction) => Promise<string>
+      implicit: boolean
+      rememberLogin: () => Promise<void>
+    }
+  | undefined
+
+// Configured in memory by the packaged launcher, never inherited by child processes.
+export function useDesktopProfile(
+  origin: string,
+  request: (action: DesktopAction) => Promise<string>,
+  implicit: boolean,
+  rememberLogin: () => Promise<void>,
+) {
+  desktop = { origin, request, implicit, rememberLogin }
+}
+export async function desktopWindowFragment(origin: string) {
+  return desktop?.origin === origin ? desktop.request('window') : ''
+}
+export async function readCredential(
+  origin: string,
+  allowEnvironment = true,
+  tool: 'cli' | 'mcp' = 'cli',
+) {
   if (allowEnvironment && process.env.OPENSOCIAL_TOKEN) {
     if (!secretPattern.test(process.env.OPENSOCIAL_TOKEN))
       throw new Fault('invalid_credential', 'A delegação configurada no ambiente é inválida.', 401)
     return process.env.OPENSOCIAL_TOKEN
+  }
+  if (allowEnvironment && desktop?.implicit && desktop.origin === origin) {
+    try {
+      return await desktop.request(tool)
+    } catch (error) {
+      throw new Fault(
+        'desktop_access',
+        error instanceof Error ? error.message : 'Reabra o estúdio local.',
+        401,
+      )
+    }
   }
   const account = key(origin)
   let result: Awaited<ReturnType<typeof command>>
@@ -108,4 +145,5 @@ export async function saveCredential(origin: string, credential: string) {
     await writeFile(vault.path, result.output, { mode: 0o600 })
   } else throw vaulted()
   if ((await readCredential(origin, false)) !== credential) throw vaulted()
+  if (desktop?.origin === origin) await desktop.rememberLogin()
 }
