@@ -27,15 +27,15 @@ function Update-UserPath([bool]$Install) {
     $parts = @()
     if ($null -ne $oldPath) { $parts = $oldPath.Split(';') }
     $found = $false
-    $saved = foreach ($part in $parts) {
+    $saved = @(foreach ($part in $parts) {
         if ($part.Trim().Trim('"').TrimEnd([char[]]'\/') -ieq $Directory) {
             $found = $true
             if (!$Install -and $ownsPath) { continue }
         }
         $part
-    }
+    })
     if ($Install -and !$found) {
-        $environment.SetValue('Path', (@($saved) + $Directory -join ';'), $oldKind)
+        $environment.SetValue('Path', ($saved + $Directory -join ';'), $oldKind)
         $setup.SetValue('PathAdded', 1, 'DWord')
     } elseif (!$Install -and $ownsPath -and $found) {
         $environment.SetValue('Path', ($saved -join ';'), $oldKind)
@@ -46,7 +46,7 @@ function Stop-OpenSocial {
     $app = Join-Path $Directory 'opensocial-desktop.exe'
     $gui = @(Get-Process -Name 'opensocial-desktop' -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -ieq $app })
-    if ($gui.Count) {
+    if (Test-Path -LiteralPath $app -PathType Leaf) {
         $close = Start-Process -FilePath $app -ArgumentList '--quit' -PassThru
         if (!$close.WaitForExit(20000) -or $close.ExitCode -ne 0) { throw 'Falha ao fechar a janela.' }
         foreach ($process in $gui) {

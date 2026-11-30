@@ -19,6 +19,8 @@ UninstPage instfiles
 
 !define APP_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenSocial"
 !define WEBVIEW_KEY "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+; The x86 NSIS stub uses Sysnative to inspect and wait for the x64 app process.
+!define POWERSHELL "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
 Var Stage
 Var SetupMutex
 
@@ -99,7 +101,7 @@ Section "Install"
   File /r "..\dist\runtime\*"
   IfErrors installFailed
   SetOutPath "$PLUGINSDIR"
-  ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\windows-setup.ps1" -Action Install -Directory "$INSTDIR" -Stage "$Stage"' $0
+  ExecWait '"${POWERSHELL}" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\windows-setup.ps1" -Action Install -Directory "$INSTDIR" -Stage "$Stage"' $0
   IfErrors installFailed
   StrCmp $0 0 installed installFailed
 
@@ -128,7 +130,7 @@ SectionEnd
 Section "Uninstall"
   ClearErrors
   SetOutPath "$TEMP"
-  ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\windows-setup.ps1" -Action Uninstall -Directory "$INSTDIR"' $0
+  ExecWait '"${POWERSHELL}" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\windows-setup.ps1" -Action Uninstall -Directory "$INSTDIR"' $0
   IfErrors uninstallFailed
   StrCmp $0 0 0 uninstallFailed
   RMDir /r "$INSTDIR\runtime"

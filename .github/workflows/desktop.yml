@@ -97,11 +97,6 @@ jobs:
           done
           OPENSOCIAL_TEST_CLI="$app/Contents/MacOS/opensocial" node desktop/smoke.mjs
       - if: runner.os == 'Windows'
-        name: Install, update and uninstall Windows candidate
-        timeout-minutes: 8
-        shell: pwsh
-        run: ./desktop/install/windows-smoke.ps1
-      - if: runner.os == 'Windows'
         name: Stage executables for Windows signing
         shell: pwsh
         run: |
@@ -119,6 +114,11 @@ jobs:
           name: OpenSocial-windows-x64-signing-input
           path: ${{ runner.temp }}/windows-signing
           if-no-files-found: error
+      - if: runner.os == 'Windows'
+        name: Install, update and uninstall Windows candidate
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./desktop/install/windows-smoke.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: OpenSocial-${{ matrix.artifact }}
