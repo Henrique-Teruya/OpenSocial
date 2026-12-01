@@ -12,6 +12,7 @@ import {
   plannedVideo,
   type BatchManifest,
 } from '../../packages/core/publication-input.ts'
+import { displayedStream } from '../../packages/core/video-stream.ts'
 import { mediaFile, StudioClient } from './client.ts'
 
 const exec = promisify(execFile)
@@ -102,8 +103,10 @@ export async function prepareManifest(
           ),
         ])
         const properties = JSON.parse(probe.stdout)
-        const video = properties.streams?.find(
-          (s: any) => s.codec_type === 'video' && !s.disposition?.attached_pic,
+        const video = displayedStream(
+          properties.streams?.find(
+            (s: any) => s.codec_type === 'video' && !s.disposition?.attached_pic,
+          ),
         )
         const audio = properties.streams?.find((s: any) => s.codec_type === 'audio')
         const metadata = plannedVideo.parse({
