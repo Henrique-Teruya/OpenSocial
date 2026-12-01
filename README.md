@@ -1,12 +1,22 @@
 # OpenSocial
 
-O OpenSocial é o estúdio de publicação de vídeos da equipe **Seele 7th**. Criadores e equipes podem usá-lo no computador ou em um servidor próprio.
+**Agende vídeos em lote no TikTok, no Instagram e no YouTube com a IA que você já usa.** O OpenSocial é o estúdio da **Seele 7th** para quem cria conteúdo e cuida de várias contas. Ele reúne os vídeos, o calendário e os resultados no seu computador ou servidor.
 
-## Que problema ele resolve?
+## Como distribuir milhares de vídeos sem preparar cada postagem à mão?
 
-Imagine que uma equipe gravou uma trilha e quer divulgá-la no Instagram, no TikTok e no YouTube. O vídeo é o mesmo, mas cada conta pode precisar de uma legenda, um horário e opções de publicação diferentes. Se uma pessoa guarda os arquivos, outra cuida da planilha e uma terceira publica, até responder “o que já foi ao ar?” exige conferir vários lugares.
+Uma equipe com 1.000 vídeos para distribuir em três redes tem 3.000 publicações para preparar. Para cada conta, alguém precisa adaptar a legenda, escolher hashtags que façam sentido para o público, encontrar um horário livre e conferir se o vídeo foi ao ar.
 
-No OpenSocial, a equipe importa o vídeo uma vez na **Biblioteca**, escolhe as contas e revisa a prévia de cada destino. O **Calendário** mostra o que está agendado. Em **Publicações**, cada conta tem seu próprio histórico de envio. Se o Instagram pedir uma nova autorização, por exemplo, a equipe consegue ver o que aconteceu com o YouTube antes de decidir o que reenviar. O mesmo estúdio pode ser acessado pela interface, pelo comando `opensocial` ou por um agente via MCP.
+No OpenSocial, você importa cada vídeo uma vez e organiza a campanha em lotes de até **50 vídeos**, com até **20 contas de destino por vídeo**. No exemplo acima, são 20 lotes. Você pode agendar um lançamento para o mesmo horário nas três redes ou escolher horários diferentes por conta. No TikTok, o titular confirma cada vídeo. Em **Publicações**, acompanhe quais envios cada rede confirmou e quais precisam de atenção.
+
+## Coloque sua IA para trabalhar na campanha
+
+Conecte o ChatGPT no estúdio ou use um agente como Codex ou Claude via MCP. O *harness* do OpenSocial é o conjunto de ferramentas que permite à sua IA consultar a biblioteca, o calendário e as métricas das contas autorizadas, preparar legendas e hashtags por rede e agendar as publicações que você revisar.
+
+> “Prepare o vídeo da trilha para Instagram, TikTok e YouTube. No Instagram, destaque o lugar. No TikTok, abra com uma pergunta. No YouTube, sugira um título que alguém usaria para procurar essa trilha. Escolha hashtags relevantes e me mostre a legenda e o melhor horário sugerido para cada conta antes de agendar.”
+
+Para sugerir horários, o estúdio consulta a agenda e as preferências de cada conta. No Instagram e no TikTok, também considera o histórico de visualizações quando há dados suficientes. Depois de publicar, use as métricas disponíveis para descobrir quais vídeos atraíram seu público e orientar a próxima campanha.
+
+[Experimente com o vídeo de exemplo](#executar-o-projeto-localmente) · [Conecte sua IA](#chat-e-agentes) · [Prepare uma campanha em lote](#agendar-lotes-de-vídeo)
 
 ## Executar o projeto localmente
 
