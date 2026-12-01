@@ -27,7 +27,11 @@ For 401 check credential validity. For 403 inspect the role, scopes and selected
   "properties": {
     "provider": {
       "type": "string",
-      "const": "codex"
+      "enum": [
+        "codex",
+        "claude",
+        "antigravity"
+      ]
     }
   },
   "required": [

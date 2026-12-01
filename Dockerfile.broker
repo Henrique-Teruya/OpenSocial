@@ -1,0 +1,12 @@
+FROM node:24-bookworm-slim
+WORKDIR /app
+ENV NODE_ENV=production BIND_HOST=0.0.0.0 DATA_DIR=/app/.data
+COPY package*.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY apps/api ./apps/api
+COPY packages ./packages
+RUN mkdir -p /app/.data && chown node:node /app/.data
+USER node
+EXPOSE 4100
+HEALTHCHECK CMD node -e "fetch('http://127.0.0.1:4100/api/broker/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "--import", "tsx", "apps/api/broker-main.ts"]

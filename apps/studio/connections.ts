@@ -5,6 +5,9 @@ import { resolve, join } from 'node:path'
 import { hash, initSecret, origin } from '../../packages/core/config.ts'
 import { pairShape, pairing, linkProof } from '../../packages/core/studio-link.ts'
 import { accessToken, listModels, persist, revoke, signIn, type ChatGPTAccount } from './chatgpt.ts'
+import { cliModel } from './cli-provider.ts'
+import { probeCli, probeProvider, type ServiceProvider } from './providers.ts'
+import { officialLogin } from './provider-auth.ts'
 import { runChat } from './main.ts'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
@@ -21,10 +24,15 @@ type Binding = {
   workspace: string
   credential: string
   model: string
-  account: ChatGPTAccount
+} & (
+  { provider?: 'codex'; account?: ChatGPTAccount } | { provider: ServiceProvider; account?: never }
+)
+const pathFor = (user: string, workspace: string, provider: string = 'codex') => {
+  // Keep the original Codex filename so existing OAuth sessions resume.
+  const identity = [base, user, workspace]
+  if (provider !== 'codex') identity.push(provider)
+  return join(dir, hash(JSON.stringify(identity)) + '.json')
 }
-const pathFor = (user: string, workspace: string) =>
-  join(dir, hash(JSON.stringify([base, user, workspace])) + '.json')
 const sessions = new Map<string, { stop: AbortController; work: Promise<void> }>()
 const pending = new Set<string>()
 async function halt(path: string) {
@@ -35,19 +43,20 @@ async function halt(path: string) {
   }
 }
 async function start(b: Binding) {
-  const path = pathFor(b.user, b.workspace)
+  const path = pathFor(b.user, b.workspace, b.provider)
   await halt(path)
   const stop = new AbortController()
   const work = runChat(
     base,
     b.credential,
-    () => accessToken(b.account, () => persist(path, b)),
+    b.account ? () => accessToken(b.account!, () => persist(path, b)) : undefined,
     b.model,
     stop.signal,
+    b.provider,
   )
     .catch(async (e) => {
       if (!stop.signal.aborted && e.status === 401) {
-        await revoke(b.account).catch(() => {})
+        if (b.account) await revoke(b.account).catch(() => {})
         await unlink(path).catch(() => {})
       }
     })
@@ -90,7 +99,7 @@ const server = createServer(async (req, res) => {
       body += chunk
       if (body.length > 16000) return send(413, {})
     }
-    const { ticket, changeAccount } = JSON.parse(body)
+    const { ticket, changeAccount, useCli, browserLogin } = JSON.parse(body)
     const identity = local
       ? pairing(ticket)
       : await (async () => {
@@ -106,7 +115,7 @@ const server = createServer(async (req, res) => {
             .pick({ provider: true, user: true, workspace: true, nonce: true })
             .parse(await r.json())
         })()
-    const path = pathFor(identity.user, identity.workspace)
+    const path = pathFor(identity.user, identity.workspace, identity.provider)
     if (pending.has(path)) return send(409, { message: 'Uma conexão já está em andamento.' })
     operation = path
     pending.add(path)
@@ -114,7 +123,7 @@ const server = createServer(async (req, res) => {
     if (req.url === '/disconnect') {
       await halt(path)
       let revoked = true
-      if (previous)
+      if (previous?.account)
         try {
           await revoke(previous.account)
         } catch {
@@ -125,10 +134,20 @@ const server = createServer(async (req, res) => {
       })
       return send(200, { revoked })
     }
-    const account = await signIn(dir, changeAccount ? undefined : previous?.account)
+    const provider = identity.provider
+    const account =
+      provider === 'codex' && useCli !== true
+        ? await signIn(dir, changeAccount ? undefined : previous?.account)
+        : undefined
     let saved = false
     try {
-      const models = await listModels(account.access)
+      let models
+      if (account) models = await listModels(account.access)
+      else if (provider === 'codex') models = await probeCli(provider)
+      else if (browserLogin === true) {
+        await officialLogin(provider)
+        models = await probeCli(provider, AbortSignal.timeout(45000))
+      } else models = await probeProvider(provider)
       await halt(path)
       const linked = await fetch(new URL('/api/studio/link', base), {
         method: 'POST',
@@ -136,30 +155,31 @@ const server = createServer(async (req, res) => {
         body: JSON.stringify({
           ticket,
           models,
-          accountLabel: account.label,
+          accountLabel:
+            account?.label || (models[0].id === cliModel ? 'Cliente local' : 'API na ponte local'),
           proof: local ? linkProof(ticket) : undefined,
         }),
         redirect: 'error',
         signal: AbortSignal.timeout(15000),
       })
-      if (!linked.ok) throw Error('Não foi possível vincular o ChatGPT ao workspace.')
+      if (!linked.ok) throw Error('Não foi possível vincular a IA ao workspace.')
       const binding: Binding = {
         origin: base,
         user: identity.user,
         workspace: identity.workspace,
         credential: (await linked.json()).credential,
         model: models[0].id,
-        account,
+        ...(provider === 'codex' ? { provider, account } : { provider }),
       }
       await persist(path, binding)
       saved = true
       await start(binding)
-      if (previous && previous.account.clientId !== account.clientId)
+      if (previous?.account && previous.account.clientId !== account?.clientId)
         await revoke(previous.account).catch(() => {})
       send(200, { models })
     } catch (e) {
       if (!saved) {
-        await revoke(account).catch(() => {})
+        if (account && account !== previous?.account) await revoke(account).catch(() => {})
         if (previous && !sessions.has(path)) await start(previous)
       }
       throw e
@@ -177,7 +197,7 @@ server.listen(port, '127.0.0.1', async () => {
       const binding = await readBinding(join(dir, name))
       if (binding?.origin === base) await start(binding)
     } catch {
-      console.error('Uma conexão local está indisponível. Conecte o ChatGPT novamente.')
+      console.error('Uma conexão local está indisponível. Reconecte a IA nas configurações.')
     }
   }
 })

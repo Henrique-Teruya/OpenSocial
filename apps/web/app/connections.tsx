@@ -5,12 +5,13 @@ import logo from '../public/opensocial-ai-dois-picos-barras-120.png'
 import { rpc, type Item } from './client'
 import { Modal, Network } from './components'
 export const aiNames: Record<string, string> = {
-  codex: 'ChatGPT',
+  codex: 'Codex / ChatGPT',
   claude: 'Claude',
   antigravity: 'Antigravity',
 }
 export function AIConnections({ ws, resumeChat }: { ws: Item; resumeChat: () => void }) {
   const qc = useQueryClient(),
+    [bridgePort, setBridgePort] = useState('41731'),
     [active, setActive] = useState(''),
     [error, setError] = useState('')
   const connections = useQuery({
@@ -18,20 +19,37 @@ export function AIConnections({ ws, resumeChat }: { ws: Item; resumeChat: () => 
     queryFn: () => rpc('studio_connections'),
     refetchInterval: 8000,
   })
-  async function link(action: 'connect' | 'disconnect' | 'switch') {
-    setActive(action)
+  useEffect(() => {
+    setBridgePort(localStorage.getItem('opensocial.bridgePort') || '41731')
+  }, [])
+  async function link(
+    action: 'connect' | 'disconnect' | 'switch',
+    provider = 'codex',
+    useCli = false,
+    browserLogin = false,
+  ) {
+    setActive(browserLogin ? 'browser-login' : action)
     setError('')
     try {
-      const { ticket } = await rpc('studio_pair_start', { provider: 'codex' })
+      const port = Number(bridgePort)
+      if (!/^\d+$/.test(bridgePort) || port < 1024 || port > 65535)
+        throw Error('Informe uma porta de 1024 a 65535.')
+      localStorage.setItem('opensocial.bridgePort', String(port))
+      const { ticket } = await rpc('studio_pair_start', { provider })
       try {
         const response = await fetch(
-          'http://127.0.0.1:41731/' + (action === 'disconnect' ? 'disconnect' : 'connect'),
+          'http://127.0.0.1:' + port + '/' + (action === 'disconnect' ? 'disconnect' : 'connect'),
           {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             redirect: 'error',
             signal: AbortSignal.timeout(360000),
-            body: JSON.stringify({ ticket, changeAccount: action === 'switch' }),
+            body: JSON.stringify({
+              ticket,
+              changeAccount: action === 'switch',
+              useCli,
+              browserLogin,
+            }),
           },
         )
         const result = await response.json()
@@ -42,9 +60,9 @@ export function AIConnections({ ws, resumeChat }: { ws: Item; resumeChat: () => 
           throw e instanceof TypeError
             ? Error('Abra o OpenSocial Desktop e permita a conexão local no navegador.')
             : e
-        setError('O dispositivo estava offline. Confira o acesso em Configurações do ChatGPT.')
+        setError('Ponte indisponível. A conexão será revogada no Estúdio.')
       }
-      if (action === 'disconnect') await rpc('studio_disconnect', { provider: 'codex' })
+      if (action === 'disconnect') await rpc('studio_disconnect', { provider })
       await qc.invalidateQueries({ queryKey: ['ai-connections', ws.id] })
     } catch (e) {
       setError((e as Error).message)
@@ -63,7 +81,7 @@ export function AIConnections({ ws, resumeChat }: { ws: Item; resumeChat: () => 
       </div>
       <div className="ai-grid">
         <section className="ai-card">
-          <b>ChatGPT</b>
+          <b>Codex / ChatGPT</b>
           <small>
             {account
               ? account.online
@@ -90,7 +108,14 @@ export function AIConnections({ ws, resumeChat }: { ws: Item; resumeChat: () => 
             disabled={!!active}
             onClick={() => void link('connect')}
           >
-            {account ? 'Atualizar conexão' : 'Continuar com ChatGPT'}
+            Continuar com ChatGPT
+          </button>
+          <button
+            type="button"
+            disabled={!!active}
+            onClick={() => void link('connect', 'codex', true)}
+          >
+            Usar Codex CLI local
           </button>
           {account && (
             <>
@@ -106,20 +131,71 @@ export function AIConnections({ ws, resumeChat }: { ws: Item; resumeChat: () => 
             </>
           )}
         </section>
-        {['Claude Code', 'Antigravity'].map((name) => (
-          <section key={name} className="ai-card">
-            <b>{name}</b>
-            <small>Use sua assinatura no agente oficial.</small>
-            <p>
-              Configure o servidor MCP local com o comando <code>opensocial mcp</code>.
-            </p>
-            <a href="/docs/pt-BR/agents.html" target="_blank" rel="noreferrer">
-              Ver instruções
-            </a>
-          </section>
-        ))}
+        {['claude', 'antigravity'].map((provider) => {
+          const paired = connections.data?.find((item: Item) => item.provider === provider)
+          return (
+            <section key={provider} className="ai-card">
+              <b>{aiNames[provider]}</b>
+              <small>
+                {paired
+                  ? paired.online
+                    ? 'Conectado'
+                    : 'Conectado · dispositivo offline'
+                  : provider === 'claude'
+                    ? 'Requer o Claude Code instalado no computador'
+                    : 'Requer o Antigravity CLI instalado no computador'}
+              </small>
+              {paired && <small>{paired.models.map((model: Item) => model.id).join(', ')}</small>}
+              <button
+                type="button"
+                disabled={!!active}
+                onClick={() => void link('connect', provider, false, true)}
+              >
+                {provider === 'claude' ? 'Entrar pelo Claude Code' : 'Entrar com Google'}
+              </button>
+              <button
+                type="button"
+                disabled={!!active}
+                onClick={() => void link('connect', provider)}
+              >
+                Usar cliente ou API já configurada
+              </button>
+              {paired && (
+                <button
+                  type="button"
+                  disabled={!!active}
+                  onClick={() => void link('disconnect', provider)}
+                >
+                  Desconectar
+                </button>
+              )}
+              <a href="/docs/pt-BR/models.html" target="_blank" rel="noreferrer">
+                Como configurar a ponte
+              </a>
+            </section>
+          )
+        })}
       </div>
-      {active && <p role="status">Conclua a autorização no navegador.</p>}
+      <details>
+        <summary>Endereço da ponte local</summary>
+        <label>
+          Porta da ponte em 127.0.0.1
+          <input
+            type="number"
+            min="1024"
+            max="65535"
+            value={bridgePort}
+            onChange={(e) => setBridgePort(e.target.value)}
+          />
+        </label>
+      </details>
+      {active && (
+        <p role="status">
+          {active === 'browser-login'
+            ? 'Conclua o login no navegador e volte ao OpenSocial.'
+            : 'Verificando a conexão com o provedor…'}
+        </p>
+      )}
       {(error || connections.error) && (
         <p className="error" role="alert">
           {error || connections.error?.message}

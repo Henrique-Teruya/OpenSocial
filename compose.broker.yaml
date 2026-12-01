@@ -1,0 +1,18 @@
+services:
+  authorization:
+    build:
+      context: .
+      dockerfile: Dockerfile.broker
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?informe a origem HTTPS do serviço}
+      OPENSOCIAL_AUTH_SERVER: 'true'
+      APP_SECRET: ${APP_SECRET:-${SERVICE_PASSWORD_64_AUTHORIZATION}}
+      YOUTUBE_CLIENT_ID: ${YOUTUBE_CLIENT_ID:-}
+      YOUTUBE_CLIENT_SECRET: ${YOUTUBE_CLIENT_SECRET:-}
+    expose:
+      - "4100"
+    volumes:
+      - authorization:/app/.data
+volumes:
+  authorization:
