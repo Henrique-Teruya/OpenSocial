@@ -18,7 +18,7 @@ opensocial docs read agents
 
 ## Chat e agentes
 
-Conecte o ChatGPT em **Configurações → Inteligências artificiais** e conclua o consentimento da sua conta no navegador. Peça, por exemplo, “Quais vídeos tiveram mais visualizações nesta semana?” ou “Prepare a legenda e sugira um horário para este vídeo”. Confira o arquivo, o destino, a legenda e a data antes de confirmar. O TikTok tem revisão individual de privacidade e consentimento.
+Conecte o ChatGPT, o Claude Code ou o Antigravity em **Configurações → Inteligências artificiais** e conclua o consentimento da sua conta no navegador. Para os dois últimos, instale e mantenha atualizado o cliente oficial no computador. Peça, por exemplo, “Quais vídeos tiveram mais visualizações nesta semana?” ou “Prepare a legenda e sugira um horário para este vídeo”. Confira o arquivo, o destino, a legenda e a data antes de confirmar. O TikTok tem revisão individual de privacidade e consentimento.
 
 Para usar um cliente externo, instale o próprio cliente e escolha um dos comandos abaixo. O configurador registra o MCP e instala as skills no diretório do cliente. Reinicie a sessão do agente e consulte `agents_connection`. Para autorizar a leitura de arquivos locais, configure `OPENSOCIAL_MEDIA_ROOT` no ambiente do conector.
 

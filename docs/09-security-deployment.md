@@ -10,6 +10,8 @@ Os tokens sociais e as sessões de upload remoto persistidas usam AES-256-GCM. A
 
 ## Configurar as redes
 
+Para hospedar apenas a autorização do YouTube no Coolify, use `compose.broker.yaml`. Configure a rota HTTPS com o caminho `/api/broker` na porta interna 4100 e preserve o prefixo ao encaminhar ao contêiner. O volume `authorization` guarda o banco embutido. Configure `PUBLIC_URL` com a origem pública, `APP_SECRET` com uma chave exclusiva e persistente e as duas credenciais OAuth do YouTube como variáveis de runtime. Cadastre no Google o retorno exato `PUBLIC_URL/api/broker/callback/youtube`. O caminho `/api/broker/health` permite confirmar que o serviço responde e recebeu as credenciais antes de gerar os instaladores com a opção `youtube`.
+
 | Rede | Configuração do operador |
 |---|---|
 | YouTube | Habilitar Data API v3 e YouTube Analytics API no projeto Google, configurar consentimento e usuário de teste, criar cliente OAuth do tipo web. Registrar `PUBLIC_URL/api/social/youtube/callback`. Salvar ID e segredo em Configurações → Aplicativos das redes sociais → YouTube ou definir YOUTUBE_CLIENT_ID e YOUTUBE_CLIENT_SECRET na instalação. Validar canal, visibilidade, consentimento, processamento e métricas. |

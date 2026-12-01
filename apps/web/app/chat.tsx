@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUp, CalendarDays, Paperclip, ScanLine } from 'lucide-react'
 import { rpc, type Item } from './client'
+import { aiNames } from './connections'
 import { ChatReview } from './chat-review'
 import { uploadFile, type PublicationProposal } from './composer'
 
@@ -52,9 +53,15 @@ export function Chat({
     queryFn: () => rpc('studio_connections'),
     refetchInterval: 10000,
   })
-  const link = links.data?.find((l: Item) => l.provider === 'codex'),
-    models: Item[] = link?.models || []
-  const model = models.find((m) => m.id === selection) || models[0]
+  const models: Item[] = (links.data || []).flatMap((link: Item) =>
+    link.models.map((m: Item) => ({
+      ...m,
+      provider: link.provider,
+      online: link.online,
+      key: JSON.stringify([link.provider, m.id]),
+    })),
+  )
+  const model = models.find((m) => m.key === selection) || models.find((m) => m.online) || models[0]
   const detail = useQuery({
     queryKey: ['chat', ws.id, id],
     queryFn: () => rpc('chats_get', { id }),
@@ -70,7 +77,7 @@ export function Chat({
   }, [last?.status, runs.length])
   useEffect(() => {
     requestKey.current = ''
-  }, [prompt, attachment, model?.id])
+  }, [prompt, attachment, model?.key])
   async function act(fn: () => Promise<void>) {
     if (locked.current) return
     locked.current = true
@@ -105,7 +112,7 @@ export function Chat({
         'chats_send',
         {
           ...(id ? { chatId: id } : { projectId: project }),
-          provider: 'codex',
+          provider: model.provider,
           model: model.id,
           prompt: message,
         },
@@ -143,7 +150,7 @@ export function Chat({
                     <span className="agent-mark">
                       <ScanLine size={16} />
                     </span>
-                    <b>{r.provider === 'codex' ? 'ChatGPT' : r.provider}</b>
+                    <b>{aiNames[r.provider] || r.provider}</b>
                     <small role="status">{states[r.status] || r.status}</small>
                   </div>
                   {r.reply && <p style={{ whiteSpace: 'pre-wrap' }}>{r.reply}</p>}
@@ -283,11 +290,11 @@ export function Chat({
             <select
               className="compose-model"
               aria-label="Modelo de IA"
-              value={model?.id}
+              value={model?.key}
               onChange={(e) => setSelection(e.target.value)}
             >
               {models.map((m) => (
-                <option key={m.id} value={m.id}>
+                <option key={m.key} value={m.key}>
                   {m.name}
                 </option>
               ))}
@@ -297,7 +304,7 @@ export function Chat({
               Conectar IA
             </button>
           )}
-          {link && !link.online && <small>Conexão offline</small>}
+          {model && !model.online && <small>Conexão offline</small>}
           <button
             className="send-btn"
             type="submit"

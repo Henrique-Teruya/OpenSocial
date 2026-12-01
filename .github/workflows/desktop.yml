@@ -10,9 +10,25 @@ on:
         type: boolean
         description: Sign and notarize macOS candidates
         default: false
+      youtube:
+        type: boolean
+        description: Enable only YouTube using the official authorization service
+        default: false
+env:
+  OPENSOCIAL_AUTH_URL: ${{ vars.OPENSOCIAL_AUTH_URL || (inputs.youtube && 'https://opensocial.araikei.com.br') || '' }}
+  OPENSOCIAL_AUTH_NETWORKS: ${{ inputs.youtube && 'youtube' || vars.OPENSOCIAL_AUTH_NETWORKS }}
 permissions:
   contents: read
 jobs:
+  authorization:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the YouTube authorization service over HTTPS
+        if: inputs.youtube
+        run: |
+          set -o pipefail
+          curl --proto '=https' --no-progress-meter --fail --max-time 20 "${OPENSOCIAL_AUTH_URL%/}/api/broker/health" |
+            jq -e '.status == "ok" and .youtubeConfigured == true'
   source:
     runs-on: ubuntu-latest
     steps:
@@ -27,15 +43,14 @@ jobs:
           path: desktop/dist/source/
           if-no-files-found: error
   installer:
+    needs: authorization
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(inputs.windows_only && '[{"os":"windows-2022","artifact":"windows-x64"}]' || '[{"os":"macos-15","artifact":"macos-arm64"},{"os":"macos-15-intel","artifact":"macos-x64"},{"os":"windows-2022","artifact":"windows-x64"}]') }}
     runs-on: ${{ matrix.os }}
     env:
-      MACOSX_DEPLOYMENT_TARGET: "13.5"
-      OPENSOCIAL_AUTH_URL: ${{ vars.OPENSOCIAL_AUTH_URL }}
-      OPENSOCIAL_AUTH_NETWORKS: ${{ vars.OPENSOCIAL_AUTH_NETWORKS }}
+      MACOSX_DEPLOYMENT_TARGET: '13.5'
       TIKTOK_POSTING: ${{ vars.TIKTOK_POSTING }}
       TIKTOK_VIDEO_LIST: ${{ vars.TIKTOK_VIDEO_LIST }}
       TIKTOK_USER_STATS: ${{ vars.TIKTOK_USER_STATS }}
@@ -68,7 +83,7 @@ jobs:
       - run: npx playwright install chromium
       - run: node desktop/smoke.mjs
         env:
-          OPENSOCIAL_TEST_BROWSER: "1"
+          OPENSOCIAL_TEST_BROWSER: '1'
       - if: runner.os == 'macOS' && inputs.sign
         name: Load Apple signing credentials
         env:
@@ -147,11 +162,10 @@ jobs:
             desktop/dist/OpenSocial*.exe.sha256
 
   linux:
+    needs: authorization
     if: ${{ !inputs.windows_only }}
     runs-on: ubuntu-24.04
     env:
-      OPENSOCIAL_AUTH_URL: ${{ vars.OPENSOCIAL_AUTH_URL }}
-      OPENSOCIAL_AUTH_NETWORKS: ${{ vars.OPENSOCIAL_AUTH_NETWORKS }}
       TIKTOK_POSTING: ${{ vars.TIKTOK_POSTING }}
       TIKTOK_VIDEO_LIST: ${{ vars.TIKTOK_VIDEO_LIST }}
       TIKTOK_USER_STATS: ${{ vars.TIKTOK_USER_STATS }}

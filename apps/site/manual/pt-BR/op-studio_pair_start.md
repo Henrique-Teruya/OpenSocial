@@ -27,7 +27,11 @@ Em 401 confira a validade da credencial. Em 403 confira papel, escopos e contas.
   "properties": {
     "provider": {
       "type": "string",
-      "const": "codex"
+      "enum": [
+        "codex",
+        "claude",
+        "antigravity"
+      ]
     }
   },
   "required": [

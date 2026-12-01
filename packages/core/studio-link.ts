@@ -16,7 +16,7 @@ export const modelList = z
   .min(1)
   .max(200)
 export const pairShape = z.object({
-  provider: z.literal('codex'),
+  provider,
   workspace: z.string(),
   user: z.string(),
   until: z.number(),
