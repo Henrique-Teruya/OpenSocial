@@ -1,10 +1,39 @@
-# OpenSocial Desktop
+# OpenSocial
 
-Agende vídeos prontos no TikTok, Instagram e YouTube, consulte o calendário e acompanhe resultados. Use a interface desktop, o comando `opensocial` ou seu agente via MCP. O aplicativo desktop e o servidor self-hosted usam a [GNU AGPL-3.0](LICENSE). O código de terceiros conserva as respectivas licenças.
+O OpenSocial é o estúdio de publicação de vídeos da equipe **Seele 7th**. Criadores e equipes podem usá-lo no computador ou em um servidor próprio.
+
+## Que problema ele resolve?
+
+Imagine que uma equipe gravou uma trilha e quer divulgá-la no Instagram, no TikTok e no YouTube. O vídeo é o mesmo, mas cada conta pode precisar de uma legenda, um horário e opções de publicação diferentes. Se uma pessoa guarda os arquivos, outra cuida da planilha e uma terceira publica, até responder “o que já foi ao ar?” exige conferir vários lugares.
+
+No OpenSocial, a equipe importa o vídeo uma vez na **Biblioteca**, escolhe as contas e revisa a prévia de cada destino. O **Calendário** mostra o que está agendado. Em **Publicações**, cada conta tem seu próprio histórico de envio. Se o Instagram pedir uma nova autorização, por exemplo, a equipe consegue ver o que aconteceu com o YouTube antes de decidir o que reenviar. O mesmo estúdio pode ser acessado pela interface, pelo comando `opensocial` ou por um agente via MCP.
+
+## Executar o projeto localmente
+
+Instale Git, Node.js 24 com npm e FFmpeg com FFprobe. Confira no terminal se `node --version`, `npm --version`, `ffmpeg -version` e `ffprobe -version` mostram as versões instaladas. Em seguida, execute no PowerShell, macOS ou Linux:
+
+```sh
+git clone https://github.com/Henrique-Teruya/OpenSocial.git
+cd OpenSocial
+npm ci
+npm run dev
+```
+
+Abra [o estúdio local](http://localhost:3000/estudio) e selecione **Criar uma conta**. Em uma cópia recém-clonada, o modo de desenvolvimento já habilita a simulação. Você pode fazer o exemplo abaixo sem Docker, chaves de API ou contas em redes sociais. Mantenha o terminal aberto enquanto usa o estúdio. Para encerrar, pressione `Ctrl+C`. Para retomar, execute `npm run dev` na mesma pasta. A biblioteca, o banco local e a chave da instalação ficam em `.data/` por padrão.
+
+### Exemplo: agendar o vídeo da trilha
+
+1. Em **Contas → Simulação**, digite `Equipe de trilha` em **Nome do destino de teste** e clique em **Adicionar**.
+2. Em **Biblioteca → Enviar mídia**, selecione o vídeo de oito segundos incluído no projeto. Ele está em [apps/site/assets/entre-picos.mp4](apps/site/assets/entre-picos.mp4). Aguarde o vídeo aparecer na biblioteca.
+3. Em **Publicações → Nova publicação**, escolha `entre-picos.mp4`, marque **Equipe de trilha** e escreva a legenda “O sol nasceu entre os picos. Quem vem na próxima trilha?”.
+4. Em **Entrega**, selecione **Escolher data e hora**. Escolha amanhã às 18h e informe o fuso `America/Sao_Paulo`. Clique em **Prévia**, confira a legenda e o destino e clique em **Agendar**.
+5. Abra **Calendário** no dia escolhido e clique na publicação. Confira a conta, o horário no fuso selecionado e o estado **Agendada**. O destino de simulação processa o envio localmente.
+
+Para repetir o percurso com uma conta real, consulte a [configuração das redes sociais](#contas-sociais). A publicação depende das permissões concedidas pela plataforma e pelo titular da conta.
 
 ## Instalação
 
-A [pré-release 0.1.1](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases/tag/v0.1.1-test.1) oferece instaladores de teste para macOS Apple Silicon e Intel, Windows x64 e Debian/Ubuntu x86-64. O [guia do desktop](desktop/README.md) descreve a compilação e o empacotamento. Os instaladores, o código correspondente e os arquivos de verificação ficam na [distribuição pública](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases). O instalador inclui o CLI, o runtime local, o serviço de publicação, o manual offline e oito skills de TikTok. A publicação real em cada rede depende da liberação do app de desenvolvedor correspondente.
+A [pré-release 0.1.1](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases/tag/v0.1.1-test.1) oferece instaladores de teste para macOS Apple Silicon e Intel, Windows x64 e Debian/Ubuntu x86-64. O [guia do desktop](desktop/README.md) descreve a compilação e o empacotamento. Os instaladores, o código correspondente e os arquivos de verificação ficam na [distribuição pública](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases). O instalador inclui o CLI, o runtime local, o serviço de publicação, o manual offline e oito skills de TikTok.
 
 No desktop 0.1.1, abra o aplicativo ou execute a CLI diretamente. O primeiro acesso cria um estúdio privado para o usuário do sistema, sem pedir nome, e-mail ou senha. Ao atualizar de uma versão que tinha cadastro, abra o aplicativo e confirme a conta existente uma vez. Para usar um servidor próprio ou Cloud, escolha a origem HTTPS em **Instalação e serviço** e entre com a conta daquele servidor. A biblioteca e os agendamentos pertencem ao perfil em que foram criados. Fechar a janela mantém o serviço local em segundo plano. Uma máquina desligada, suspensa ou sem internet pode perder a janela de envio. Atrasos acima de cinco minutos em publicações ainda não iniciadas exigem revisão. No modo servidor, o servidor precisa ter recebido o arquivo e estar ligado na hora agendada.
 
@@ -53,6 +82,8 @@ Configure as credenciais em **Configurações → Aplicativos das redes sociais*
 
 ## Executar pelo código-fonte
 
+Para desenvolver a partir do GitHub, siga os passos em [Executar o projeto localmente](#executar-o-projeto-localmente). Para reproduzir a versão distribuída com os instaladores, use o pacote abaixo.
+
 Baixe `OpenSocial-0.1.1-source.tar.gz` e `SHA256SUMS.txt` na mesma pasta. Os comandos abaixo usam um shell de macOS ou Linux. [Arquivos da pré-release](https://github.com/Henrique-Teruya/OpenSocial-Downloads/releases/tag/v0.1.1-test.1)
 
 ```sh
@@ -67,14 +98,7 @@ O pacote 0.1.1 gerado com `npm run package:source` inclui os guias, os testes e 
 
 ### No computador, sem Docker
 
-Instale Node.js 24 com npm, FFmpeg e FFprobe no PATH. Na pasta de `package.json`, instale as dependências e inicie o estúdio.
-
-```sh
-npm ci
-ENABLE_SIMULATED=true npm run dev
-```
-
-Abra `http://localhost:3000/estudio`, crie a conta **nesta instalação** e adicione um destino de simulação em **Contas**. Importe um vídeo, confira a prévia e acompanhe o estado no calendário. O comando inicia a interface, a API com o publicador e a ponte de IA. Deixe-o em execução para processar a fila. A biblioteca, o banco PGlite e, na configuração padrão, a chave da instalação ficam em `.data/`.
+Na pasta extraída, execute `npm ci` e `npm run dev`. O comando inicia a interface, a API com o publicador e a ponte de IA. Abra [o estúdio local](http://localhost:3000/estudio).
 
 Em outro terminal, na mesma pasta, autorize o CLI. O login abre o navegador e salva a delegação no cofre do sistema. No Linux, disponibilize o Secret Service e o utilitário `secret-tool` no computador em que o CLI roda.
 
@@ -230,3 +254,7 @@ npm run test:browser
 ```
 
 O teste de navegador inicia serviços temporários. Use Chromium do Playwright ou configure `BROWSER_CHANNEL=chrome` para usar Google Chrome.
+
+## Licença
+
+O aplicativo desktop e o servidor self-hosted usam a [GNU AGPL-3.0](LICENSE). O código de terceiros conserva as respectivas licenças.
