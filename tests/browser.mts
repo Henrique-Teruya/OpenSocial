@@ -177,7 +177,7 @@ try {
       await page.getByLabel('Mensagem para o agente').inputValue(),
       'Meu pedido em andamento',
     )
-    await page.getByLabel('Modelo de IA').selectOption('fixture')
+    await page.getByLabel('Modelo de IA').selectOption({ label: 'Modelo de teste' })
     await page.getByLabel('Mensagem para o agente').fill('Quais vídeos estão agendados?')
     await page.getByRole('button', { name: 'Enviar mensagem' }).click()
     await page.getByText('Na fila', { exact: true }).waitFor()
