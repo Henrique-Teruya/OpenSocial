@@ -43,7 +43,11 @@ export function landing(base) {
       <div class="intro" data-reveal="stagger"><p class="kicker">OpenSocial Desktop</p>
         <h1 id="headline">Seus vídeos no <em>calendário.</em></h1>
         <p>Escolha um vídeo pronto. Sua IA prepara a legenda, encontra um horário para cada conta e mostra como o post se saiu.</p>
-        <div class="actions"><a class="cta" href="#instalacao">Baixar o aplicativo <span aria-hidden="true">↓</span></a><a class="text-link" href="#estudio">Explorar recursos</a></div>
+        <div class="actions">
+          <a class="cta" href="#instalacao">Baixar o aplicativo <span aria-hidden="true">↓</span></a>
+          <a class="repo-link" href="https://github.com/Seele-7th/OpenSocial" aria-label="Ver no GitHub o repositório do OpenSocial"><img src="${base}assets/github.svg" width="20" height="20" alt="">Ver no GitHub</a>
+          <a class="text-link" href="#estudio">Explorar recursos</a>
+        </div>
         <p class="availability">Versão de teste 0.1.1 para macOS, Windows e Linux</p>
       </div>
       <figure class="post-example" data-reveal>

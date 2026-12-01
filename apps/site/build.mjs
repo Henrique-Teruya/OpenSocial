@@ -151,6 +151,7 @@ for (const file of [
   'entre-picos-capa.webp',
   'entre-picos.mp4',
   'opensocial.png',
+  'github.svg',
   'LICENSE-Barlow.txt',
   'LICENSE-DM-Sans.txt',
   'motion.js',
