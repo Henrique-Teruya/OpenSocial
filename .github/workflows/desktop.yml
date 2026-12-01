@@ -13,7 +13,7 @@ on:
       youtube:
         type: boolean
         description: Enable only YouTube using the official authorization service
-        default: false
+        default: true
 env:
   OPENSOCIAL_AUTH_URL: ${{ vars.OPENSOCIAL_AUTH_URL || (inputs.youtube && 'https://opensocial.araikei.com.br') || '' }}
   OPENSOCIAL_AUTH_NETWORKS: ${{ inputs.youtube && 'youtube' || vars.OPENSOCIAL_AUTH_NETWORKS }}
