@@ -13,7 +13,7 @@ No OpenSocial, a equipe importa o vídeo uma vez na **Biblioteca**, escolhe as c
 Instale Git, Node.js 24 com npm e FFmpeg com FFprobe. Confira no terminal se `node --version`, `npm --version`, `ffmpeg -version` e `ffprobe -version` mostram as versões instaladas. Em seguida, execute no PowerShell, macOS ou Linux:
 
 ```sh
-git clone https://github.com/Henrique-Teruya/OpenSocial.git
+git clone https://github.com/Seele-7th/OpenSocial.git
 cd OpenSocial
 npm ci
 npm run dev
