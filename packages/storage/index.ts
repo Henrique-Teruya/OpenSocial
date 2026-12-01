@@ -16,6 +16,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createHash } from 'node:crypto'
 import { dataDir, Fault } from '../core/config.ts'
+import { displayedStream } from '../core/video-stream.ts'
 const exec = promisify(execFile)
 export const maxBytes = () => Number(process.env.MAX_UPLOAD_BYTES || 536870912)
 const bucket = () => process.env.S3_BUCKET || 'opensocial'
@@ -123,8 +124,8 @@ export async function ingest(
     } catch {
       throw new Fault('invalid_media', 'A mídia está danificada ou seu formato é incompatível.')
     }
-    const video = info.streams?.find(
-      (s: any) => s.codec_type === 'video' && !s.disposition?.attached_pic,
+    const video = displayedStream(
+      info.streams?.find((s: any) => s.codec_type === 'video' && !s.disposition?.attached_pic),
     )
     const audio = info.streams.find((s: any) => s.codec_type === 'audio')
     const kind = format.endsWith('_pipe') ? 'image' : video ? 'video' : 'audio'
