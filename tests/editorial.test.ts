@@ -561,6 +561,41 @@ test('ingestão identifica imagem, áudio e vídeo e preserva a publicação exc
       )
   }
 })
+test('ingestão informa vídeo vertical gravado com rotação nas dimensões exibidas', async () => {
+  const stored = resolve(dir, 'deitado.mp4'),
+    rotated = resolve(dir, 'vertical.mov')
+  execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=red:size=320x180:duration=0.5',
+    stored,
+  ])
+  execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-display_rotation',
+    '90',
+    '-i',
+    stored,
+    '-c',
+    'copy',
+    rotated,
+  ])
+  const start = await ok('media_begin', { name: 'vertical.mov', projectId: project }),
+    url = new URL(start.uploadUrl)
+  const put = await app.inject({
+    method: 'PUT',
+    url: url.pathname + url.search,
+    headers: { 'content-type': 'application/octet-stream' },
+    payload: await readFile(rotated),
+  })
+  assert.equal(put.statusCode, 200, put.body)
+  const { width, height, ratio } = put.json().metadata
+  assert.deepEqual({ width, height, ratio }, { width: 180, height: 320, ratio: 180 / 320 })
+})
 
 test('contas usam as credenciais do workspace e os retornos OAuth configurados', async () => {
   const original = globalThis.fetch,

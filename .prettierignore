@@ -11,3 +11,4 @@ apps/site/dist/
 apps/web/public/docs/
 apps/web/public/comercial/
 apps/site/manual/*/op-*.md
+apps/site/assets/motion.js

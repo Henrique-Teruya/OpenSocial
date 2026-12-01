@@ -151,12 +151,16 @@ for (const file of [
   'entre-picos-capa.webp',
   'entre-picos.mp4',
   'opensocial.png',
+  'github.svg',
   'LICENSE-Barlow.txt',
   'LICENSE-DM-Sans.txt',
+  'motion.js',
+  'LICENSE-Motion.txt',
 ]) {
   await cp(resolve(here, 'assets', file), resolve(out, 'assets', file))
 }
 await cp(resolve(here, 'views.js'), resolve(out, 'assets/views.js'))
+await cp(resolve(here, 'landing-motion.js'), resolve(out, 'assets/landing-motion.js'))
 await cp(resolve(here, 'site.css'), resolve(out, 'assets/site.css'))
 await cp(resolve(here, 'design-tokens.css'), resolve(out, 'assets/design-tokens.css'))
 if (hosted) await cp(resolve(here, 'verification'), out, { recursive: true })

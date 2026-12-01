@@ -47,6 +47,9 @@ a:hover {
   outline: 3px solid var(--os-accent);
   outline-offset: 4px;
 }
+[tabindex='-1']:focus-visible {
+  outline: none;
+}
 [hidden] {
   display: none !important;
 }
@@ -63,6 +66,18 @@ a:hover {
 }
 .skip:not(:focus) {
   clip-path: inset(100%);
+}
+/* landing-motion.js revela estes blocos; sem o script, eles aparecem depois de 3 s. */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-pending :is([data-reveal]:not([data-reveal='stagger']), [data-reveal='stagger'] > *) {
+    opacity: 0;
+    animation: reveal-fallback 0s 3s forwards;
+  }
+}
+@keyframes reveal-fallback {
+  to {
+    opacity: 1;
+  }
 }
 header,
 footer,
@@ -196,6 +211,21 @@ header {
 }
 .cta span {
   font-size: 1.15em;
+}
+.repo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--os-line);
+  border-radius: 8px;
+  background: var(--os-surface);
+  font-weight: 700;
+  text-decoration: none;
+}
+.repo-link:hover {
+  border-color: currentColor;
 }
 .text-link,
 .agent-guides a,
